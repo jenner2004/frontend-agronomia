@@ -159,7 +159,7 @@ export function PanelDecisiones({ permisos }: { permisos: Set<string> }) {
         <Indicador
           titulo="Cumplimiento del mes"
           valor={cumplimiento === null ? "—" : `${cumplimiento}%`}
-          detalle={`${ind.finalizadas_mes} de ${ind.programadas_mes} tareas terminadas a tiempo`}
+          detalle={`${ind.finalizadas_mes} de ${ind.programadas_mes} tareas terminadas · ${ind.a_tiempo_mes} a tiempo`}
           tono={
             cumplimiento === null || cumplimiento >= 80 ? "bien" : cumplimiento >= 50 ? "alerta" : "peligro"
           }
