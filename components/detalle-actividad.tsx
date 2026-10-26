@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { agro, Catalogos, Planificacion, Resultado, Sugerencia } from "@/services/agronomia";
 import { edadTexto, fechaCorta, fechaLarga, hoy } from "@/lib/fechas";
+import { ListaAfectaciones } from "./afectaciones";
 import { TarjetaResultado } from "./resultados";
 import { SelectorEstudiantes } from "./selector-estudiantes";
 import {
@@ -32,6 +33,23 @@ import {
   useCarga,
 } from "./ui";
 import { cn } from "@/lib/utils";
+
+/** Lo que encontró Sanidad en esta inspección (sus afectaciones con tarea_id de estas tareas). */
+function AfectacionesDeActividad({ id }: { id: number }) {
+  const { datos, error } = useCarga(() => agro.afectaciones({ planificacion_id: id }), [id]);
+  return (
+    <div>
+      <h3 className="mb-2 flex items-center gap-2 text-xs font-black text-muted-foreground uppercase">
+        <ShieldAlert size={14} /> Hallazgos de la inspección
+      </h3>
+      {error ? (
+        <p className="text-xs text-destructive">{error}</p>
+      ) : (
+        <ListaAfectaciones datos={datos} vacio="La app de Sanidad aún no registra hallazgos de esta inspección." />
+      )}
+    </div>
+  );
+}
 
 /** Lo que devolvieron los estudiantes de esta actividad, para validarlo aquí mismo. */
 function ResultadosDeActividad({ id }: { id: number }) {
@@ -304,7 +322,9 @@ export function DetalleActividad({
               </ul>
             )}
           </div>
-          {terminadas > 0 && <ResultadosDeActividad id={a.id} />}
+          {a.app_registro === "SANIDAD"
+            ? a.asignados.length > 0 && <AfectacionesDeActividad id={a.id} />
+            : terminadas > 0 && <ResultadosDeActividad id={a.id} />}
           {a.creado_por && (
             <p className="text-[11px] text-muted-foreground">Planificada por {a.creado_por}</p>
           )}

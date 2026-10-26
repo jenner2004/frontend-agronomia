@@ -35,6 +35,7 @@ import {
   claseControl,
   useCarga,
 } from "./ui";
+import { ListaAfectaciones } from "./afectaciones";
 import { cn } from "@/lib/utils";
 
 // ------------------------------------------------------------------ filtros
@@ -512,6 +513,11 @@ function VistaLote({ d }: { d: ReporteLote }) {
             ))}
           </ol>
         )}
+      </Seccion>
+      <Seccion titulo={`Sanidad: afectaciones detectadas en el periodo${d.sanidad.disponible ? ` (${d.sanidad.afectaciones.length})` : ""}`}>
+        <div className="p-4">
+          <ListaAfectaciones datos={d.sanidad} vacio="Sanidad no registró afectaciones en este lote durante el periodo." />
+        </div>
       </Seccion>
       {d.tareas_sueltas.length > 0 && (
         <Seccion titulo="Tareas anteriores al calendario">

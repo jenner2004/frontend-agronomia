@@ -7,6 +7,7 @@ import { agro, DetalleLote, EstadoPlanta, Lote, Planta, Rectangulo } from "@/ser
 import { edadTexto, etapaCultivo, fechaCorta, fechaRelativa, hoy } from "@/lib/fechas";
 import { arbolesDe, colorLote, hectareas, textoRectangulo } from "@/lib/terrenos";
 import { LeyendaMapa, MapaTerreno, TEXTO_ESTADO_PLANTA } from "./mapa-terreno";
+import { ListaAfectaciones, plantasAfectadas } from "./afectaciones";
 import { cn } from "@/lib/utils";
 import {
   Cargando,
@@ -335,6 +336,8 @@ function PlantasDelLote({ lote, plantas, onCambio }: { lote: Lote; plantas: Plan
     col_fin: lote.col_fin!,
   };
   const cuenta = (e: EstadoPlanta) => plantas.filter((p) => p.estado_planta === e).length;
+  const sanidad = useCarga(() => agro.afectaciones({ lote_id: lote.id }), [lote.id]);
+  const afectadas = plantasAfectadas(sanidad.datos?.afectaciones);
 
   const guardar = async (datos: { estado_planta?: EstadoPlanta; fecha_siembra?: string }) => {
     if (!elegida) return;
@@ -356,7 +359,7 @@ function PlantasDelLote({ lote, plantas, onCambio }: { lote: Lote; plantas: Plan
         Plantas del lote
         <span className="text-[11px] font-semibold normal-case">
           {plantas.length - cuenta("INACTIVA")} vivas · {cuenta("ENFERMA")} enfermas · {cuenta("INACTIVA")}{" "}
-          muertas o huecos
+          muertas o huecos{afectadas.length > 0 && ` · ${afectadas.length} con afectación activa`}
         </span>
       </h3>
       <MapaTerreno
@@ -366,9 +369,10 @@ function PlantasDelLote({ lote, plantas, onCambio }: { lote: Lote; plantas: Plan
         lotes={[{ id: lote.id, nombre: lote.nombre_lote, color: colorLote(0), ...rect }]}
         plantas={plantas}
         elegidas={elegida ? [elegida.id] : []}
+        afectadas={afectadas}
         onPlanta={(p) => setElegida(plantas.find((x) => x.id === p.id) ?? null)}
       />
-      <LeyendaMapa conLibres={false} />
+      <LeyendaMapa conLibres={false} conAfectadas={afectadas.length > 0} />
       {elegida ? (
         <div className="space-y-2 rounded-xl border border-border p-3">
           <p className="text-sm">
@@ -376,6 +380,16 @@ function PlantasDelLote({ lote, plantas, onCambio }: { lote: Lote; plantas: Plan
             {TEXTO_ESTADO_PLANTA[elegida.estado_planta].toLowerCase()}
             {elegida.fecha_siembra ? ` · sembrada el ${fechaCorta(elegida.fecha_siembra, true)}` : ""}
           </p>
+          {sanidad.datos?.disponible && (
+            <ListaAfectaciones
+              conPlanta={false}
+              vacio="Sanidad no le ha registrado afectaciones."
+              datos={{
+                disponible: true,
+                afectaciones: sanidad.datos.afectaciones.filter((x) => x.planta_id === elegida.id),
+              }}
+            />
+          )}
           <div className="flex flex-wrap gap-1.5">
             {ESTADOS_PLANTA.map((e) => (
               <button

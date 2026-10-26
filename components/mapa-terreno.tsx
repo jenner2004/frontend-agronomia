@@ -45,6 +45,7 @@ export function MapaTerreno({
   onPlanta,
   soloLote,
   elegidas = [],
+  afectadas = [],
 }: {
   columnas: number;
   filas: number;
@@ -56,6 +57,8 @@ export function MapaTerreno({
   soloLote?: Rectangulo;
   /** Plantas marcadas (la elegida en el detalle del lote, o las de una actividad). */
   elegidas?: number[];
+  /** Plantas con una afectación activa registrada por Sanidad. */
+  afectadas?: number[];
 }) {
   const [arrastre, setArrastre] = useState<{ f0: number; c0: number; f1: number; c1: number } | null>(null);
   const zona = soloLote ?? { fila_inicio: 1, fila_fin: filas, col_inicio: 1, col_fin: columnas };
@@ -63,7 +66,9 @@ export function MapaTerreno({
   const nFil = zona.fila_fin - zona.fila_inicio + 1;
   const celda = Math.max(16, Math.min(40, Math.floor(640 / nCol)));
 
-  const plantaEn = new Map(plantas.filter((p) => p.fila && p.columna).map((p) => [`${p.fila}-${p.columna}`, p]));
+  const plantaEn = new Map(
+    plantas.filter((p) => p.fila && p.columna).map((p) => [`${p.fila}-${p.columna}`, p]),
+  );
   const loteEn = (f: number, c: number) => lotes.find((l) => dentro(l, f, c));
   const seleccion = useMemo(
     () =>
@@ -115,7 +120,7 @@ export function MapaTerreno({
               const elegida = seleccion && dentro(seleccion, f, c);
               const muerta = planta?.estado_planta === "INACTIVA";
               const titulo = planta
-                ? `${planta.codigo_planta} · ${TEXTO_ESTADO[planta.estado_planta]}`
+                ? `${planta.codigo_planta} · ${TEXTO_ESTADO[planta.estado_planta]}${afectadas.includes(planta.id) ? " · con afectación activa" : ""}`
                 : lote
                   ? `${lote.nombre} · fila ${f}, columna ${c}`
                   : `Libre · fila ${f}, columna ${c}`;
@@ -141,7 +146,12 @@ export function MapaTerreno({
                     lote ? "cursor-pointer hover:brightness-110" : onSeleccion ? "cursor-crosshair" : "",
                     !lote && "border border-dashed border-border bg-muted/30",
                     elegida && "ring-2 ring-primary ring-offset-1 ring-offset-background",
-                    planta && elegidas.includes(planta.id) && "ring-2 ring-foreground ring-offset-1 ring-offset-background",
+                    planta &&
+                      afectadas.includes(planta.id) &&
+                      "outline-2 -outline-offset-2 outline-destructive outline-dashed",
+                    planta &&
+                      elegidas.includes(planta.id) &&
+                      "ring-2 ring-foreground ring-offset-1 ring-offset-background",
                   )}
                   style={{
                     width: celda,
@@ -174,7 +184,13 @@ export function MapaTerreno({
 }
 
 /** Leyenda de los estados de las plantas en el mapa. */
-export function LeyendaMapa({ conLibres = true }: { conLibres?: boolean }) {
+export function LeyendaMapa({
+  conLibres = true,
+  conAfectadas = false,
+}: {
+  conLibres?: boolean;
+  conAfectadas?: boolean;
+}) {
   return (
     <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-muted-foreground">
       <span className="flex items-center gap-1.5">
@@ -196,10 +212,16 @@ export function LeyendaMapa({ conLibres = true }: { conLibres?: boolean }) {
         <span className="flex h-3 w-3 items-center justify-center rounded-[3px] bg-muted text-[8px]">×</span>
         Muerta o hueco
       </span>
+      {conAfectadas && (
+        <span className="flex items-center gap-1.5">
+          <span className="h-3 w-3 rounded-[3px] bg-primary/70 outline-2 -outline-offset-2 outline-destructive outline-dashed" />{" "}
+          Afectación activa (Sanidad)
+        </span>
+      )}
       {conLibres && (
         <span className="flex items-center gap-1.5">
-          <span className="h-3 w-3 rounded-[3px] border border-dashed border-border bg-muted/30" /> Libre: arrastra
-          para crear un lote
+          <span className="h-3 w-3 rounded-[3px] border border-dashed border-border bg-muted/30" /> Libre:
+          arrastra para crear un lote
         </span>
       )}
     </div>

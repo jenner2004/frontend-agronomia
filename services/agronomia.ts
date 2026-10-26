@@ -430,6 +430,33 @@ export interface ReporteInsumos {
   por_lote: { lote: string; insumo: string; unidad: string; planificado: number; usado: number }[];
 }
 
+/** Afectación que registró Sanidad (tabla fito_afectaciones de Abad; el ERP solo la lee). */
+export interface Afectacion {
+  id: number;
+  tarea_id: number | null;
+  planta_id: number;
+  codigo_planta: string;
+  fila: number | null;
+  columna: number | null;
+  lote_id: number;
+  lote: string;
+  tipo: "ENFERMEDAD" | "PLAGA" | string | null;
+  nombre: string | null;
+  fecha_deteccion: string;
+  severidad: string | null;
+  observacion: string | null;
+  estado: string | null;
+  fecha_resolucion: string | null;
+  activa: boolean;
+  registrado_por: string | null;
+}
+
+/** disponible = false mientras Sanidad no tenga su tabla en la base. */
+export interface Afectaciones {
+  disponible: boolean;
+  afectaciones: Afectacion[];
+}
+
 export interface ReporteLote {
   lote: Pick<
     Lote,
@@ -447,6 +474,7 @@ export interface ReporteLote {
     | "edad_meses"
   >;
   resumen: Conteo;
+  sanidad: Afectaciones;
   actividades: {
     id: number;
     titulo: string;
@@ -583,6 +611,11 @@ export const agro = {
     const params = new URLSearchParams();
     Object.entries(filtro).forEach(([k, v]) => v !== undefined && params.set(k, String(v)));
     return api<Resultado[]>(`/resultados?${params}`);
+  },
+  afectaciones: (filtro: { lote_id?: number; planificacion_id?: number }) => {
+    const params = new URLSearchParams();
+    Object.entries(filtro).forEach(([k, v]) => v !== undefined && params.set(k, String(v)));
+    return api<Afectaciones>(`/afectaciones?${params}`);
   },
   porRevisar: () => api<{ por_revisar: number }>("/resultados/por-revisar"),
   validarRegistro: (id: number, estado: EstadoRegistro, motivo?: string) =>
