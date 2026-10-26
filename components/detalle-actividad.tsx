@@ -16,8 +16,9 @@ import {
   Users,
   XCircle,
 } from "lucide-react";
-import { agro, Catalogos, Planificacion, Sugerencia } from "@/services/agronomia";
+import { agro, Catalogos, Planificacion, Resultado, Sugerencia } from "@/services/agronomia";
 import { edadTexto, fechaCorta, fechaLarga, hoy } from "@/lib/fechas";
+import { TarjetaResultado } from "./resultados";
 import { SelectorEstudiantes } from "./selector-estudiantes";
 import {
   EstadoBadge,
@@ -28,8 +29,36 @@ import {
   claseBotonSecundario,
   claseControl,
   mensajeError,
+  useCarga,
 } from "./ui";
 import { cn } from "@/lib/utils";
+
+/** Lo que devolvieron los estudiantes de esta actividad, para validarlo aquí mismo. */
+function ResultadosDeActividad({ id }: { id: number }) {
+  const { datos, error } = useCarga(() => agro.resultados({ planificacion_id: id }), [id]);
+  const [cambios, setCambios] = useState<Record<number, Resultado>>({});
+  const lista = (datos ?? []).map((r) => cambios[r.id] ?? r);
+  return (
+    <div>
+      <h3 className="mb-2 flex items-center gap-2 text-xs font-black text-muted-foreground uppercase">
+        <ClipboardList size={14} /> Resultados devueltos
+      </h3>
+      {error ? (
+        <p className="text-xs text-destructive">{error}</p>
+      ) : !datos ? (
+        <p className="text-xs text-muted-foreground">Cargando…</p>
+      ) : lista.length === 0 ? (
+        <p className="text-xs text-muted-foreground">Las tareas terminadas aún no tienen datos registrados.</p>
+      ) : (
+        <div className="space-y-2">
+          {lista.map((r) => (
+            <TarjetaResultado key={r.id} r={r} compacta onCambio={(n) => setCambios((c) => ({ ...c, [n.id]: n }))} />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
 
 /** Detalle de una actividad: asignaciones, insumos, edición y cancelación. */
 export function DetalleActividad({
@@ -275,6 +304,7 @@ export function DetalleActividad({
               </ul>
             )}
           </div>
+          {terminadas > 0 && <ResultadosDeActividad id={a.id} />}
           {a.creado_por && (
             <p className="text-[11px] text-muted-foreground">Planificada por {a.creado_por}</p>
           )}

@@ -276,6 +276,8 @@ export interface Panel {
     programadas_mes: number;
     insumos_bajo_minimo: number;
     sin_asignar: number;
+    /** Resultados devueltos que esperan validación. */
+    por_revisar: number;
   };
   alertas: Alerta[];
   agenda: {
@@ -320,6 +322,35 @@ export interface MiTarea {
   insumos: { insumo_id: number; nombre: string; unidad: string; planificado: number; usado: number | null }[];
 }
 
+export type EstadoRegistro = "REGISTRADO" | "VALIDADO" | "ANULADO";
+
+/** Resultado que devolvió un estudiante (tabla registros), con sus datos ya etiquetados. */
+export interface Resultado {
+  id: number;
+  tarea_id: number;
+  estado: EstadoRegistro;
+  descripcion: string | null;
+  datos: { campo: string; etiqueta: string; unidad: string | null; valor: string | number }[];
+  /** Datos obligatorios del tipo que no se llenaron. */
+  faltan: string[];
+  estado_tarea: EstadoTarea;
+  fecha_inicio: string | null;
+  fecha_fin: string | null;
+  fecha_finalizacion: string | null;
+  planificacion_id: number | null;
+  titulo: string | null;
+  tipo: string;
+  color: string | null;
+  lote_id: number;
+  lote: string;
+  usuario_id: number;
+  estudiante: string;
+  plantas: PlantaDeActividad[];
+  insumos: { nombre: string; unidad: string; usado: number }[];
+  /** Última validación o anulación (con su motivo), de auditoria. */
+  ultima_revision: string | null;
+}
+
 export interface DetalleLote {
   lote: Lote;
   porTipo: { tipo: string; color: string | null; finalizadas: number; pendientes: number }[];
@@ -360,6 +391,8 @@ export interface Conteo {
   en_curso: number;
   canceladas: number;
   terminadas: number;
+  /** Terminadas con el resultado validado por el docente. */
+  validadas: number;
   /** Terminadas sobre las que ya debían estar hechas; null si no hay. */
   cumplimiento: number | null;
   /** A tiempo sobre las terminadas con fecha conocida; null si no hay. */
@@ -545,6 +578,15 @@ export const agro = {
     estudiantes: (f: FiltroReporte) => api<ReporteEstudiantes>(`/reportes/estudiantes?${consulta(f)}`),
     recomendaciones: (f: FiltroReporte) => api<ReporteRecomendaciones>(`/reportes/recomendaciones?${consulta(f)}`),
   },
+
+  resultados: (filtro: { estado?: EstadoRegistro; planificacion_id?: number; lote_id?: number } = {}) => {
+    const params = new URLSearchParams();
+    Object.entries(filtro).forEach(([k, v]) => v !== undefined && params.set(k, String(v)));
+    return api<Resultado[]>(`/resultados?${params}`);
+  },
+  porRevisar: () => api<{ por_revisar: number }>("/resultados/por-revisar"),
+  validarRegistro: (id: number, estado: EstadoRegistro, motivo?: string) =>
+    api<Resultado>(`/registros/${id}/validacion`, "PATCH", { estado, motivo }),
 
   recomendaciones: () => api<Recomendacion[]>("/recomendaciones"),
   guardarRecomendacion: (datos: Record<string, unknown>, id?: number) =>

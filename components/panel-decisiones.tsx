@@ -175,6 +175,23 @@ export function PanelDecisiones({ permisos }: { permisos: Set<string> }) {
         />
       </div>
 
+      {ind.por_revisar > 0 && permisos.has("AGRO_ACTIVIDADES") && (
+        <EnlaceShell
+          href="/dashboard/agronomia/resultados"
+          className="flex items-center justify-between gap-3 rounded-2xl border border-warning/40 bg-warning/10 px-5 py-3 text-sm font-semibold text-foreground transition-colors hover:bg-warning/15"
+        >
+          <span className="flex items-center gap-2">
+            <ClipboardCheck size={18} className="shrink-0 text-warning-foreground dark:text-warning" />
+            {ind.por_revisar === 1
+              ? "1 resultado devuelto por un estudiante espera tu revisión"
+              : `${ind.por_revisar} resultados devueltos por los estudiantes esperan tu revisión`}
+          </span>
+          <span className="flex items-center gap-1 text-xs font-bold text-primary">
+            Revisar <ArrowRight size={14} />
+          </span>
+        </EnlaceShell>
+      )}
+
       <div className="grid gap-6 lg:grid-cols-3">
         {/* Alertas: lo que requiere una decisión */}
         <section className="min-w-0 rounded-2xl border border-border bg-card shadow-sm lg:col-span-2">
