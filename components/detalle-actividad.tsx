@@ -4,6 +4,7 @@ import { useState } from "react";
 import {
   AlertTriangle,
   CalendarDays,
+  ClipboardList,
   Clock,
   Lightbulb,
   Loader2,
@@ -11,11 +12,14 @@ import {
   Package,
   Pencil,
   Repeat,
+  ShieldAlert,
   Users,
   XCircle,
 } from "lucide-react";
-import { agro, Catalogos, Planificacion, Sugerencia } from "@/services/agronomia";
+import { agro, Catalogos, Planificacion, Resultado, Sugerencia } from "@/services/agronomia";
 import { edadTexto, fechaCorta, fechaLarga, hoy } from "@/lib/fechas";
+import { ListaAfectaciones } from "./afectaciones";
+import { TarjetaResultado } from "./resultados";
 import { SelectorEstudiantes } from "./selector-estudiantes";
 import {
   EstadoBadge,
@@ -26,8 +30,53 @@ import {
   claseBotonSecundario,
   claseControl,
   mensajeError,
+  useCarga,
 } from "./ui";
 import { cn } from "@/lib/utils";
+
+/** Lo que encontró Sanidad en esta inspección (sus afectaciones con tarea_id de estas tareas). */
+function AfectacionesDeActividad({ id }: { id: number }) {
+  const { datos, error } = useCarga(() => agro.afectaciones({ planificacion_id: id }), [id]);
+  return (
+    <div>
+      <h3 className="mb-2 flex items-center gap-2 text-xs font-black text-muted-foreground uppercase">
+        <ShieldAlert size={14} /> Hallazgos de la inspección
+      </h3>
+      {error ? (
+        <p className="text-xs text-destructive">{error}</p>
+      ) : (
+        <ListaAfectaciones datos={datos} vacio="La app de Sanidad aún no registra hallazgos de esta inspección." />
+      )}
+    </div>
+  );
+}
+
+/** Lo que devolvieron los estudiantes de esta actividad, para validarlo aquí mismo. */
+function ResultadosDeActividad({ id }: { id: number }) {
+  const { datos, error } = useCarga(() => agro.resultados({ planificacion_id: id }), [id]);
+  const [cambios, setCambios] = useState<Record<number, Resultado>>({});
+  const lista = (datos ?? []).map((r) => cambios[r.id] ?? r);
+  return (
+    <div>
+      <h3 className="mb-2 flex items-center gap-2 text-xs font-black text-muted-foreground uppercase">
+        <ClipboardList size={14} /> Resultados devueltos
+      </h3>
+      {error ? (
+        <p className="text-xs text-destructive">{error}</p>
+      ) : !datos ? (
+        <p className="text-xs text-muted-foreground">Cargando…</p>
+      ) : lista.length === 0 ? (
+        <p className="text-xs text-muted-foreground">Las tareas terminadas aún no tienen datos registrados.</p>
+      ) : (
+        <div className="space-y-2">
+          {lista.map((r) => (
+            <TarjetaResultado key={r.id} r={r} compacta onCambio={(n) => setCambios((c) => ({ ...c, [n.id]: n }))} />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
 
 /** Detalle de una actividad: asignaciones, insumos, edición y cancelación. */
 export function DetalleActividad({
@@ -181,8 +230,32 @@ export function DetalleActividad({
               )}
             </li>
             <li className="flex items-center gap-2.5">
-              <MapPin size={16} className="text-muted-foreground" /> {a.lote}
-              {a.planta && <span className="text-muted-foreground">· planta {a.planta}</span>}
+              <MapPin size={16} className="shrink-0 text-muted-foreground" />
+              <span>
+                {a.lote}
+                <span className="text-muted-foreground">
+                  {" · "}
+                  {a.plantas.length === 0
+                    ? "todo el lote"
+                    : a.plantas.length <= 6
+                      ? `plantas ${a.plantas.map((x) => x.codigo_planta).join(", ")}`
+                      : `${a.plantas.length} plantas elegidas`}
+                </span>
+              </span>
+            </li>
+            <li className="flex items-center gap-2.5 text-muted-foreground">
+              {a.app_registro === "SANIDAD" ? (
+                <>
+                  <ShieldAlert size={16} className="shrink-0" /> Se registra en la app de Sanidad
+                </>
+              ) : (
+                <>
+                  <ClipboardList size={16} className="shrink-0" />
+                  {a.campos.length
+                    ? `Devuelven: ${a.campos.map((c) => (c.unidad ? `${c.etiqueta} (${c.unidad})` : c.etiqueta)).join(", ")}`
+                    : "Devuelven la descripción de lo realizado"}
+                </>
+              )}
             </li>
             {a.recomendacion && (
               <li className="flex items-center gap-2.5 text-muted-foreground">
@@ -249,6 +322,9 @@ export function DetalleActividad({
               </ul>
             )}
           </div>
+          {a.app_registro === "SANIDAD"
+            ? a.asignados.length > 0 && <AfectacionesDeActividad id={a.id} />
+            : terminadas > 0 && <ResultadosDeActividad id={a.id} />}
           {a.creado_por && (
             <p className="text-[11px] text-muted-foreground">Planificada por {a.creado_por}</p>
           )}

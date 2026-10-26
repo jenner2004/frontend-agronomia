@@ -1,9 +1,10 @@
 "use client";
 
 import { FormEvent, useEffect, useMemo, useState } from "react";
-import { AlertTriangle, Lightbulb, Loader2, Plus, Trash2 } from "lucide-react";
-import { agro, Catalogos, Planificacion, Prioridad } from "@/services/agronomia";
+import { AlertTriangle, ClipboardList, Lightbulb, Loader2, Plus, ShieldAlert, Trash2 } from "lucide-react";
+import { agro, Catalogos, Planificacion, Planta, Prioridad } from "@/services/agronomia";
 import { diferenciaDias, edadTexto, etapaCultivo, sumarDias } from "@/lib/fechas";
+import { ElegirPlantas } from "./elegir-plantas";
 import { SelectorEstudiantes } from "./selector-estudiantes";
 import { Campo, Modal, claseBoton, claseBotonSecundario, claseControl, mensajeError } from "./ui";
 import { cn } from "@/lib/utils";
@@ -82,11 +83,8 @@ export function FormularioActividad({
   const horaInicial = p?.hora_inicio ?? inicial.hora_inicio ?? "08:00";
   const [tipoId, setTipoId] = useState<number | "">(p?.tipo_tarea_id ?? inicial.tipo_tarea_id ?? "");
   const [loteId, setLoteId] = useState<number | "">(p?.lote_id ?? inicial.lote_id ?? "");
-  const [plantaId, setPlantaId] = useState<number | "">(p?.planta_id ?? "");
-  const [plantas, setPlantas] = useState<{
-    lote: number;
-    lista: { id: number; codigo_planta: string }[];
-  } | null>(null);
+  const [plantasElegidas, setPlantasElegidas] = useState<number[]>(p?.plantas.map((x) => x.id) ?? []);
+  const [plantas, setPlantas] = useState<{ lote: number; lista: Planta[] } | null>(null);
   const [titulo, setTitulo] = useState(p?.titulo ?? inicial.titulo ?? "");
   const [tituloTocado, setTituloTocado] = useState(!!(p?.titulo ?? inicial.titulo));
   const [prioridad, setPrioridad] = useState<Prioridad>(p?.prioridad ?? inicial.prioridad ?? "MEDIA");
@@ -168,6 +166,7 @@ export function FormularioActividad({
       hora_fin: todoElDia ? null : horaFin || null,
       observacion: observacion.trim() || undefined,
       insumos: filas.map((f) => ({ insumo_id: f.insumo_id, cantidad: Number(f.cantidad) })),
+      plantas: plantasElegidas,
     };
 
     setGuardando(true);
@@ -183,7 +182,6 @@ export function FormularioActividad({
           hora_fin: comun.hora_fin ?? undefined,
           tipo_tarea_id: tipoId,
           lote_id: loteId,
-          planta_id: plantaId || undefined,
           recomendacion_id: inicial.recomendacion_id,
           curso_id: asignarAhora && cursoId ? cursoId : undefined,
           estudiantes: asignarAhora ? estudiantes : [],
@@ -271,7 +269,7 @@ export function FormularioActividad({
                 disabled={!!editar}
                 onChange={(e) => {
                   setLoteId(e.target.value ? Number(e.target.value) : "");
-                  setPlantaId("");
+                  setPlantasElegidas([]);
                 }}
                 required
               >
@@ -284,7 +282,7 @@ export function FormularioActividad({
               </select>
             </Campo>
           </div>
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid gap-3">
             <Campo etiqueta="Título">
               <input
                 className={claseControl}
@@ -297,29 +295,20 @@ export function FormularioActividad({
                 required
               />
             </Campo>
-            <Campo
-              etiqueta="Planta (opcional)"
-              ayuda={
-                loteId && plantas?.lote === loteId && !plantasDelLote.length
-                  ? "El lote no tiene plantas registradas"
-                  : "Vacío = todo el lote"
-              }
-            >
-              <select
-                className={claseControl}
-                value={plantaId}
-                disabled={!!editar || !plantasDelLote.length}
-                onChange={(e) => setPlantaId(e.target.value ? Number(e.target.value) : "")}
-              >
-                <option value="">Todo el lote</option>
-                {plantasDelLote.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.codigo_planta}
-                  </option>
-                ))}
-              </select>
-            </Campo>
           </div>
+          {loteId !== "" && (
+            <div className="flex flex-col gap-1.5">
+              <span className="text-xs font-bold text-foreground">Plantas</span>
+              <ElegirPlantas
+                key={loteId}
+                plantas={plantasDelLote}
+                elegidas={plantasElegidas}
+                onCambio={setPlantasElegidas}
+                cargando={plantas?.lote !== loteId}
+              />
+            </div>
+          )}
+          {tipo && <QueDevuelve tipo={tipo} />}
           {/* No va en <Campo> (un <label>): al tocar el texto se activaría el primer botón. */}
           <div className="flex flex-col gap-1.5">
             <span id="etiqueta-prioridad" className="text-xs font-bold text-foreground">
@@ -604,5 +593,39 @@ export function FormularioActividad({
         )}
       </form>
     </Modal>
+  );
+}
+
+/** Lo que el estudiante registrará al terminar, según el tipo de actividad. */
+function QueDevuelve({ tipo }: { tipo: Catalogos["tipos"][number] }) {
+  if (tipo.app_registro === "SANIDAD") {
+    return (
+      <p className="flex items-start gap-2 rounded-lg bg-destructive/10 px-3 py-2 text-xs font-semibold text-foreground">
+        <ShieldAlert size={14} className="mt-0.5 shrink-0 text-destructive" />
+        Se registra en la app de Sanidad: el estudiante anota en cada planta las plagas o enfermedades que encuentre.
+      </p>
+    );
+  }
+  return (
+    <div className="rounded-lg bg-muted/50 px-3 py-2 text-xs">
+      <p className="mb-1 flex items-center gap-2 font-bold text-foreground">
+        <ClipboardList size={14} className="shrink-0 text-primary" />
+        Al terminar, el estudiante registrará en la app de Producción:
+      </p>
+      {tipo.campos.length ? (
+        <ul className="ml-6 list-disc space-y-0.5 text-muted-foreground">
+          {tipo.campos.map((c) => (
+            <li key={c.campo}>
+              {c.etiqueta}
+              {c.unidad ? ` (${c.unidad})` : ""}
+              {c.obligatorio ? "" : " · opcional"}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="ml-6 text-muted-foreground">Solo la descripción de lo realizado.</p>
+      )}
+      {tipo.consume_insumos && <p className="mt-1 ml-6 text-muted-foreground">y los insumos que usó.</p>}
+    </div>
   );
 }

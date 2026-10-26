@@ -35,6 +35,7 @@ import {
   claseControl,
   useCarga,
 } from "./ui";
+import { ListaAfectaciones } from "./afectaciones";
 import { cn } from "@/lib/utils";
 
 // ------------------------------------------------------------------ filtros
@@ -203,6 +204,7 @@ function TablaConteo<T extends Conteo>({
             <th className="px-3 py-2.5 text-right">Sin fecha</th>
             <th className="px-3 py-2.5 text-right">Vencidas</th>
             <th className="px-3 py-2.5 text-right">En curso</th>
+            <th className="px-3 py-2.5 text-right" title="Terminadas con el resultado validado">Validadas</th>
             <th className="px-3 py-2.5">Cumplimiento</th>
           </tr>
         </thead>
@@ -223,6 +225,7 @@ function TablaConteo<T extends Conteo>({
                 {f.vencidas}
               </td>
               <td className="px-3 py-2.5 text-right tabular-nums">{f.en_curso}</td>
+              <td className="px-3 py-2.5 text-right tabular-nums">{f.validadas}</td>
               <td className="px-3 py-2.5">
                 <Porcentaje valor={f.cumplimiento} />
               </td>
@@ -241,6 +244,7 @@ const COLUMNAS_CONTEO: ColumnaCsv<Conteo>[] = [
   { titulo: "Terminadas sin fecha", valor: (f) => f.sin_fecha },
   { titulo: "Vencidas", valor: (f) => f.vencidas },
   { titulo: "En curso", valor: (f) => f.en_curso },
+  { titulo: "Validadas", valor: (f) => f.validadas },
   { titulo: "Canceladas", valor: (f) => f.canceladas },
   { titulo: "Cumplimiento %", valor: (f) => f.cumplimiento },
   { titulo: "Puntualidad %", valor: (f) => f.puntualidad },
@@ -260,7 +264,7 @@ function VistaCumplimiento({ d }: { d: ReporteCumplimiento }) {
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Tarjeta titulo="Cumplimiento" valor={pct(r.cumplimiento)} detalle={`${r.terminadas} terminadas de ${r.terminadas + r.vencidas} que ya vencían`} />
         <Tarjeta titulo="Puntualidad" valor={pct(r.puntualidad)} detalle={`${r.a_tiempo} a tiempo de ${r.a_tiempo + r.con_atraso} con fecha conocida`} />
-        <Tarjeta titulo="Vencidas sin terminar" valor={r.vencidas} detalle={`${r.en_curso} todavía en curso`} />
+        <Tarjeta titulo="Vencidas sin terminar" valor={r.vencidas} detalle={`${r.en_curso} todavía en curso · ${r.validadas} de ${r.terminadas} terminadas con resultado validado`} />
         <Tarjeta
           titulo="Actividades sin asignar"
           valor={r.actividades_sin_asignar ?? "—"}
@@ -510,6 +514,11 @@ function VistaLote({ d }: { d: ReporteLote }) {
           </ol>
         )}
       </Seccion>
+      <Seccion titulo={`Sanidad: afectaciones detectadas en el periodo${d.sanidad.disponible ? ` (${d.sanidad.afectaciones.length})` : ""}`}>
+        <div className="p-4">
+          <ListaAfectaciones datos={d.sanidad} vacio="Sanidad no registró afectaciones en este lote durante el periodo." />
+        </div>
+      </Seccion>
       {d.tareas_sueltas.length > 0 && (
         <Seccion titulo="Tareas anteriores al calendario">
           <table className={claseTabla}>
@@ -585,7 +594,11 @@ function VistaEstudiantes({ d }: { d: ReporteEstudiantes }) {
         <Tarjeta titulo="Estudiantes" valor={d.length} detalle={`${conTareas.length} con tareas en el periodo`} />
         <Tarjeta titulo="Cumplimiento promedio" valor={pct(promedio)} />
         <Tarjeta titulo="Con tareas vencidas" valor={conVencidas.length} />
-        <Tarjeta titulo="Tareas terminadas" valor={d.reduce((s, e) => s + e.terminadas, 0)} />
+        <Tarjeta
+          titulo="Tareas terminadas"
+          valor={d.reduce((s, e) => s + e.terminadas, 0)}
+          detalle={`${d.reduce((s, e) => s + e.validadas, 0)} con el resultado validado`}
+        />
       </div>
       <Seccion titulo="Desempeño por estudiante">
         <TablaConteo

@@ -3,8 +3,12 @@
 import { FormEvent, useState } from "react";
 import { CalendarPlus, Loader2, Map as MapIcon, Pencil, Plus, Shovel, Sprout, Trees } from "lucide-react";
 import { EnlaceShell } from "./sesion";
-import { agro, DetalleLote, Lote } from "@/services/agronomia";
+import { agro, DetalleLote, EstadoPlanta, Lote, Planta, Rectangulo } from "@/services/agronomia";
 import { edadTexto, etapaCultivo, fechaCorta, fechaRelativa, hoy } from "@/lib/fechas";
+import { arbolesDe, colorLote, hectareas, textoRectangulo } from "@/lib/terrenos";
+import { LeyendaMapa, MapaTerreno, TEXTO_ESTADO_PLANTA } from "./mapa-terreno";
+import { ListaAfectaciones, plantasAfectadas } from "./afectaciones";
+import { cn } from "@/lib/utils";
 import {
   Cargando,
   Campo,
@@ -23,22 +27,47 @@ import {
 
 type ModoSiembra = "fecha" | "edad";
 
-/** Formulario del lote: datos básicos y si ya está plantado (fecha o edad) o se prepara el terreno. */
-function FormularioLote({
+/** Terreno al que pertenece un lote (lo necesario para ubicarlo y medirlo). */
+export interface TerrenoDelLote {
+  id: number;
+  codigo: string;
+  ubicacion: string | null;
+  distancia_plantas_m: number;
+  distancia_filas_m: number;
+}
+
+/**
+ * Formulario del lote: datos básicos y si ya está plantado (fecha o edad) o se
+ * prepara el terreno. En un terreno, su lugar lo da el rectángulo del mapa y el
+ * número de árboles y el área se calculan solos.
+ */
+export function FormularioLote({
   lote,
+  terreno,
+  rect,
+  codigoSugerido,
   onCerrar,
   onGuardado,
 }: {
   lote: Lote | null;
+  terreno?: TerrenoDelLote;
+  rect?: Rectangulo;
+  codigoSugerido?: string;
   onCerrar: () => void;
   onGuardado: (l: Lote) => void;
 }) {
+  const posicion: Rectangulo | null =
+    rect ??
+    (lote && lote.fila_inicio && lote.fila_fin && lote.col_inicio && lote.col_fin
+      ? { fila_inicio: lote.fila_inicio, fila_fin: lote.fila_fin, col_inicio: lote.col_inicio, col_fin: lote.col_fin }
+      : null);
+  const enTerreno = !!terreno && !!posicion;
   // Se monta cada vez que se abre (key en el padre): el estado inicial sale de las props.
   const edad = lote?.edad_meses ?? null;
   const [f, setF] = useState({
-    codigo_lote: lote?.codigo_lote ?? "",
+    codigo_lote: lote?.codigo_lote ?? codigoSugerido ?? "",
     nombre_lote: lote?.nombre_lote ?? "",
-    ubicacion: lote?.ubicacion ?? "",
+    ubicacion: lote?.ubicacion ?? terreno?.ubicacion ?? "",
     area_hectareas: lote?.area_hectareas?.toString() ?? "",
     variedad: lote?.variedad ?? "",
     cantidad_arboles: lote?.cantidad_arboles?.toString() ?? "",
@@ -70,9 +99,10 @@ function FormularioLote({
           codigo_lote: f.codigo_lote,
           nombre_lote: f.nombre_lote,
           ubicacion: f.ubicacion,
-          area_hectareas: numero(f.area_hectareas),
+          area_hectareas: enTerreno ? undefined : numero(f.area_hectareas),
           variedad: f.variedad,
-          cantidad_arboles: numero(f.cantidad_arboles),
+          cantidad_arboles: enTerreno ? undefined : numero(f.cantidad_arboles),
+          ...(enTerreno ? { terreno_id: terreno!.id, ...posicion } : {}),
           etapa: plantado ? "PLANTADO" : "PREPARACION_TERRENO",
           fecha_siembra: plantado && modo === "fecha" ? f.fecha_siembra : undefined,
           edad_anios: plantado && modo === "edad" ? (numero(f.edad_anios) ?? 0) : undefined,
@@ -138,17 +168,29 @@ function FormularioLote({
               placeholder="Campus El Carmen"
             />
           </Campo>
-          <Campo etiqueta="Área (ha)">
-            <input
-              type="number"
-              min={0.01}
-              step="0.01"
-              className={claseControl}
-              value={f.area_hectareas}
-              onChange={cambiar("area_hectareas")}
-            />
-          </Campo>
+          {!enTerreno && (
+            <Campo etiqueta="Área (ha)">
+              <input
+                type="number"
+                min={0.01}
+                step="0.01"
+                className={claseControl}
+                value={f.area_hectareas}
+                onChange={cambiar("area_hectareas")}
+              />
+            </Campo>
+          )}
         </div>
+        {enTerreno && (
+          <p className="rounded-lg bg-primary/5 px-3 py-2 text-xs text-foreground">
+            <b>{arbolesDe(posicion!)} árboles</b> ·{" "}
+            {hectareas(arbolesDe(posicion!), terreno!.distancia_plantas_m, terreno!.distancia_filas_m)} ha · en el
+            terreno {terreno!.codigo}, {textoRectangulo(posicion!)}.{" "}
+            {plantado
+              ? "Al guardar se crea una planta por cada árbol, con su código y posición."
+              : "Las plantas se crearán cuando el lote se marque como plantado."}
+          </p>
+        )}
 
         <div>
           <p className="mb-2 text-xs font-bold text-foreground">¿El lote ya está plantado?</p>
@@ -234,15 +276,17 @@ function FormularioLote({
                   </Campo>
                 </>
               )}
-              <Campo etiqueta="Número de árboles">
-                <input
-                  type="number"
-                  min={0}
-                  className={claseControl}
-                  value={f.cantidad_arboles}
-                  onChange={cambiar("cantidad_arboles")}
-                />
-              </Campo>
+              {!enTerreno && (
+                <Campo etiqueta="Número de árboles">
+                  <input
+                    type="number"
+                    min={0}
+                    className={claseControl}
+                    value={f.cantidad_arboles}
+                    onChange={cambiar("cantidad_arboles")}
+                  />
+                </Campo>
+              )}
             </div>
             <Campo etiqueta="Variedad (opcional)">
               <input
@@ -259,7 +303,7 @@ function FormularioLote({
           <Campo etiqueta="Estado" className="sm:w-1/3">
             <select className={claseControl} value={f.estado} onChange={cambiar("estado")}>
               <option value="ACTIVO">Activo</option>
-              <option value="INACTIVO">Inactivo</option>
+              <option value="INACTIVO">Retirado (cancela lo pendiente)</option>
             </select>
           </Campo>
         )}
@@ -277,8 +321,122 @@ function FormularioLote({
   );
 }
 
-/** Dashboard del lote: actividades por tipo, insumos y lo que viene. */
-function DetalleDeLote({
+const ESTADOS_PLANTA: EstadoPlanta[] = ["ACTIVA", "EN_PRODUCCION", "ENFERMA", "INACTIVA"];
+
+/** Mapa de las plantas de un lote: al tocar un árbol se cambia su estado o se resiembra. */
+function PlantasDelLote({ lote, plantas, onCambio }: { lote: Lote; plantas: Planta[]; onCambio: () => void }) {
+  const [elegida, setElegida] = useState<Planta | null>(null);
+  const [fecha, setFecha] = useState(hoy());
+  const [ocupado, setOcupado] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const rect = {
+    fila_inicio: lote.fila_inicio!,
+    fila_fin: lote.fila_fin!,
+    col_inicio: lote.col_inicio!,
+    col_fin: lote.col_fin!,
+  };
+  const cuenta = (e: EstadoPlanta) => plantas.filter((p) => p.estado_planta === e).length;
+  const sanidad = useCarga(() => agro.afectaciones({ lote_id: lote.id }), [lote.id]);
+  const afectadas = plantasAfectadas(sanidad.datos?.afectaciones);
+
+  const guardar = async (datos: { estado_planta?: EstadoPlanta; fecha_siembra?: string }) => {
+    if (!elegida) return;
+    setOcupado(true);
+    setError(null);
+    try {
+      setElegida(await agro.actualizarPlanta(elegida.id, datos));
+      onCambio();
+    } catch (e) {
+      setError(mensajeError(e));
+    } finally {
+      setOcupado(false);
+    }
+  };
+
+  return (
+    <div className="space-y-3">
+      <h3 className="flex flex-wrap items-baseline justify-between gap-2 text-xs font-black text-muted-foreground uppercase">
+        Plantas del lote
+        <span className="text-[11px] font-semibold normal-case">
+          {plantas.length - cuenta("INACTIVA")} vivas · {cuenta("ENFERMA")} enfermas · {cuenta("INACTIVA")}{" "}
+          muertas o huecos{afectadas.length > 0 && ` · ${afectadas.length} con afectación activa`}
+        </span>
+      </h3>
+      <MapaTerreno
+        columnas={lote.col_fin!}
+        filas={lote.fila_fin!}
+        soloLote={rect}
+        lotes={[{ id: lote.id, nombre: lote.nombre_lote, color: colorLote(0), ...rect }]}
+        plantas={plantas}
+        elegidas={elegida ? [elegida.id] : []}
+        afectadas={afectadas}
+        onPlanta={(p) => setElegida(plantas.find((x) => x.id === p.id) ?? null)}
+      />
+      <LeyendaMapa conLibres={false} conAfectadas={afectadas.length > 0} />
+      {elegida ? (
+        <div className="space-y-2 rounded-xl border border-border p-3">
+          <p className="text-sm">
+            <b>{elegida.codigo_planta}</b> · fila {elegida.fila}, columna {elegida.columna} ·{" "}
+            {TEXTO_ESTADO_PLANTA[elegida.estado_planta].toLowerCase()}
+            {elegida.fecha_siembra ? ` · sembrada el ${fechaCorta(elegida.fecha_siembra, true)}` : ""}
+          </p>
+          {sanidad.datos?.disponible && (
+            <ListaAfectaciones
+              conPlanta={false}
+              vacio="Sanidad no le ha registrado afectaciones."
+              datos={{
+                disponible: true,
+                afectaciones: sanidad.datos.afectaciones.filter((x) => x.planta_id === elegida.id),
+              }}
+            />
+          )}
+          <div className="flex flex-wrap gap-1.5">
+            {ESTADOS_PLANTA.map((e) => (
+              <button
+                key={e}
+                type="button"
+                disabled={ocupado || elegida.estado_planta === e}
+                onClick={() => guardar({ estado_planta: e })}
+                className={`rounded-lg border px-2.5 py-1 text-xs font-bold transition-colors disabled:opacity-60 ${
+                  elegida.estado_planta === e
+                    ? "border-primary bg-primary/10 text-primary"
+                    : "border-border text-muted-foreground hover:bg-muted"
+                }`}
+              >
+                {TEXTO_ESTADO_PLANTA[e]}
+              </button>
+            ))}
+          </div>
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <span className="font-semibold text-muted-foreground">Resembrar el</span>
+            <input
+              type="date"
+              max={hoy()}
+              value={fecha}
+              onChange={(e) => setFecha(e.target.value)}
+              className={cn(claseControl, "h-8 w-auto")}
+              aria-label="Fecha de resiembra"
+            />
+            <button
+              type="button"
+              disabled={ocupado || !fecha}
+              onClick={() => guardar({ fecha_siembra: fecha })}
+              className={cn(claseBotonSecundario, "h-8 px-3 text-xs")}
+            >
+              {ocupado && <Loader2 size={14} className="animate-spin" />} Resembrar
+            </button>
+          </div>
+          {error && <p className="text-xs font-semibold text-destructive">{error}</p>}
+        </div>
+      ) : (
+        <p className="text-xs text-muted-foreground">Toca un árbol para cambiar su estado o resembrarlo.</p>
+      )}
+    </div>
+  );
+}
+
+/** Dashboard del lote: actividades por tipo, insumos, lo que viene y el mapa de sus plantas. */
+export function DetalleDeLote({
   id,
   onCerrar,
   onEditar,
@@ -288,6 +446,7 @@ function DetalleDeLote({
   onEditar: (l: Lote) => void;
 }) {
   const { datos: d, error } = useCarga<DetalleLote>(() => agro.lote(id), [id]);
+  const plantas = useCarga(() => agro.plantas(id), [id]);
   const maxTipo = Math.max(1, ...(d?.porTipo.map((t) => t.finalizadas + t.pendientes) ?? [1]));
 
   return (
@@ -354,6 +513,10 @@ function DetalleDeLote({
               </div>
             ))}
           </div>
+
+          {d.lote.fila_inicio && plantas.datos && plantas.datos.length > 0 && (
+            <PlantasDelLote lote={d.lote} plantas={plantas.datos} onCambio={plantas.recargar} />
+          )}
 
           <div className="grid gap-6 sm:grid-cols-2">
             <div>
@@ -459,7 +622,8 @@ function DetalleDeLote({
   );
 }
 
-export function Lotes() {
+/** Lotes; con soloSinTerreno, solo los anteriores a los terrenos (sin lugar en un mapa). */
+export function Lotes({ soloSinTerreno = false }: { soloSinTerreno?: boolean }) {
   const { datos, error, cargando, recargar } = useCarga(agro.lotes);
   const [formulario, setFormulario] = useState<{ lote: Lote | null } | null>(null);
   const [detalle, setDetalle] = useState<number | null>(null);
@@ -467,16 +631,18 @@ export function Lotes() {
 
   if (error) return <ErrorCarga mensaje={error} onReintentar={recargar} />;
   if (cargando && !datos) return <Cargando />;
-  const lotes = datos ?? [];
+  const lotes = (datos ?? []).filter((l) => !soloSinTerreno || !l.terreno_id);
 
   return (
     <div className="space-y-4">
       {nodo}
-      <div className="flex justify-end">
-        <button type="button" onClick={() => setFormulario({ lote: null })} className={claseBoton}>
-          <Plus size={16} /> Nuevo lote
-        </button>
-      </div>
+      {!soloSinTerreno && (
+        <div className="flex justify-end">
+          <button type="button" onClick={() => setFormulario({ lote: null })} className={claseBoton}>
+            <Plus size={16} /> Nuevo lote
+          </button>
+        </div>
+      )}
       {lotes.length === 0 ? (
         <Vacio
           icono={<MapIcon size={22} />}

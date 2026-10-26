@@ -30,13 +30,28 @@ export type CategoriaInsumo =
   | "HERRAMIENTA"
   | "OTRO";
 
+/** App que registra el resultado: Producción (Jordan) o Sanidad (Abad). */
+export type AppRegistro = "PRODUCCION" | "SANIDAD";
+
+/** Dato que devuelve el estudiante: una columna genérica de `registros` con su etiqueta. */
+export interface CampoRegistro {
+  campo: string;
+  etiqueta: string;
+  unidad: string | null;
+  obligatorio: boolean;
+}
+
 export interface TipoActividad {
   id: number;
   nombre: string;
   descripcion: string | null;
   color: string | null;
   consume_insumos: boolean;
+  app_registro: AppRegistro;
+  campos: CampoRegistro[];
 }
+
+export type PlantaDeActividad = Pick<Planta, "id" | "codigo_planta" | "estado_planta" | "fila" | "columna">;
 
 export interface LoteResumen {
   id: number;
@@ -55,10 +70,66 @@ export interface Lote extends LoteResumen {
   fecha_siembra_estimada: boolean;
   fecha_inicio_registro: string;
   variedad: string | null;
+  /** Terreno y rectángulo de su cuadrícula (null en los lotes anteriores a los terrenos). */
+  terreno_id: number | null;
+  terreno: string | null;
+  fila_inicio: number | null;
+  fila_fin: number | null;
+  col_inicio: number | null;
+  col_fin: number | null;
   plantas_registradas: number;
+  plantas_activas: number;
   ultima_actividad: string | null;
   tareas_pendientes: number;
   tareas_vencidas: number;
+}
+
+export type EstadoPlanta = "ACTIVA" | "EN_PRODUCCION" | "ENFERMA" | "INACTIVA";
+
+export interface Planta {
+  id: number;
+  codigo_planta: string;
+  estado_planta: EstadoPlanta;
+  fecha_siembra: string | null;
+  fila: number | null;
+  columna: number | null;
+}
+
+export interface Rectangulo {
+  fila_inicio: number;
+  fila_fin: number;
+  col_inicio: number;
+  col_fin: number;
+}
+
+/** Terreno: cuadrícula de árboles (columnas × filas) con su marco de plantación. */
+export interface Terreno {
+  id: number;
+  codigo: string;
+  nombre: string;
+  ubicacion: string | null;
+  columnas: number;
+  filas: number;
+  distancia_plantas_m: number;
+  distancia_filas_m: number;
+  largo_m: number;
+  ancho_m: number;
+  area_ha: number;
+  estado: "ACTIVO" | "RETIRADO";
+  fecha_retiro: string | null;
+  motivo_retiro: string | null;
+  observacion: string | null;
+  lotes_activos: number;
+  celdas_ocupadas: number;
+  plantas_activas: number;
+  plantas_enfermas: number;
+  tareas_vencidas: number;
+}
+
+export interface DetalleTerreno {
+  terreno: Terreno;
+  lotes: Lote[];
+  plantas: (Pick<Planta, "id" | "codigo_planta" | "estado_planta" | "fila" | "columna"> & { lote_id: number })[];
 }
 
 export interface Insumo {
@@ -124,6 +195,10 @@ export interface Planificacion {
   lote: string;
   planta_id: number | null;
   planta: string | null;
+  /** Plantas concretas (vacío = todo el lote). */
+  plantas: PlantaDeActividad[];
+  app_registro: AppRegistro;
+  campos: CampoRegistro[];
   curso_id: number | null;
   curso: string | null;
   fecha: string;
@@ -201,6 +276,8 @@ export interface Panel {
     programadas_mes: number;
     insumos_bajo_minimo: number;
     sin_asignar: number;
+    /** Resultados devueltos que esperan validación. */
+    por_revisar: number;
   };
   alertas: Alerta[];
   agenda: {
@@ -245,6 +322,35 @@ export interface MiTarea {
   insumos: { insumo_id: number; nombre: string; unidad: string; planificado: number; usado: number | null }[];
 }
 
+export type EstadoRegistro = "REGISTRADO" | "VALIDADO" | "ANULADO";
+
+/** Resultado que devolvió un estudiante (tabla registros), con sus datos ya etiquetados. */
+export interface Resultado {
+  id: number;
+  tarea_id: number;
+  estado: EstadoRegistro;
+  descripcion: string | null;
+  datos: { campo: string; etiqueta: string; unidad: string | null; valor: string | number }[];
+  /** Datos obligatorios del tipo que no se llenaron. */
+  faltan: string[];
+  estado_tarea: EstadoTarea;
+  fecha_inicio: string | null;
+  fecha_fin: string | null;
+  fecha_finalizacion: string | null;
+  planificacion_id: number | null;
+  titulo: string | null;
+  tipo: string;
+  color: string | null;
+  lote_id: number;
+  lote: string;
+  usuario_id: number;
+  estudiante: string;
+  plantas: PlantaDeActividad[];
+  insumos: { nombre: string; unidad: string; usado: number }[];
+  /** Última validación o anulación (con su motivo), de auditoria. */
+  ultima_revision: string | null;
+}
+
 export interface DetalleLote {
   lote: Lote;
   porTipo: { tipo: string; color: string | null; finalizadas: number; pendientes: number }[];
@@ -285,6 +391,8 @@ export interface Conteo {
   en_curso: number;
   canceladas: number;
   terminadas: number;
+  /** Terminadas con el resultado validado por el docente. */
+  validadas: number;
   /** Terminadas sobre las que ya debían estar hechas; null si no hay. */
   cumplimiento: number | null;
   /** A tiempo sobre las terminadas con fecha conocida; null si no hay. */
@@ -322,6 +430,33 @@ export interface ReporteInsumos {
   por_lote: { lote: string; insumo: string; unidad: string; planificado: number; usado: number }[];
 }
 
+/** Afectación que registró Sanidad (tabla fito_afectaciones de Abad; el ERP solo la lee). */
+export interface Afectacion {
+  id: number;
+  tarea_id: number | null;
+  planta_id: number;
+  codigo_planta: string;
+  fila: number | null;
+  columna: number | null;
+  lote_id: number;
+  lote: string;
+  tipo: "ENFERMEDAD" | "PLAGA" | string | null;
+  nombre: string | null;
+  fecha_deteccion: string;
+  severidad: string | null;
+  observacion: string | null;
+  estado: string | null;
+  fecha_resolucion: string | null;
+  activa: boolean;
+  registrado_por: string | null;
+}
+
+/** disponible = false mientras Sanidad no tenga su tabla en la base. */
+export interface Afectaciones {
+  disponible: boolean;
+  afectaciones: Afectacion[];
+}
+
 export interface ReporteLote {
   lote: Pick<
     Lote,
@@ -339,6 +474,7 @@ export interface ReporteLote {
     | "edad_meses"
   >;
   resumen: Conteo;
+  sanidad: Afectaciones;
   actividades: {
     id: number;
     titulo: string;
@@ -411,10 +547,21 @@ export const agro = {
 
   lotes: () => api<Lote[]>("/lotes"),
   lote: (id: number) => api<DetalleLote>(`/lotes/${id}`),
-  plantas: (id: number) =>
-    api<{ id: number; codigo_planta: string; estado_planta: string }[]>(`/lotes/${id}/plantas`),
+  plantas: (id: number) => api<Planta[]>(`/lotes/${id}/plantas`),
   guardarLote: (datos: Record<string, unknown>, id?: number) =>
     api<Lote>(id ? `/lotes/${id}` : "/lotes", id ? "PUT" : "POST", datos),
+  actualizarPlanta: (id: number, datos: { estado_planta?: EstadoPlanta; fecha_siembra?: string }) =>
+    api<Planta>(`/plantas/${id}`, "PATCH", datos),
+
+  terrenos: (retirados = false) => api<Terreno[]>(`/terrenos?retirados=${retirados}`),
+  terreno: (id: number) => api<DetalleTerreno>(`/terrenos/${id}`),
+  guardarTerreno: (datos: Record<string, unknown>, id?: number) =>
+    api<DetalleTerreno>(id ? `/terrenos/${id}` : "/terrenos", id ? "PUT" : "POST", datos),
+  repartirTerreno: (id: number, datos: Record<string, unknown>) =>
+    api<DetalleTerreno>(`/terrenos/${id}/repartir`, "POST", datos),
+  retirarTerreno: (id: number, motivo: string) =>
+    api<DetalleTerreno>(`/terrenos/${id}/retirar`, "PATCH", { motivo }),
+  eliminarTerreno: (id: number) => api<{ eliminado: boolean }>(`/terrenos/${id}`, "DELETE"),
 
   planificaciones: (desde: string, hasta: string) =>
     api<Planificacion[]>(`/planificaciones?desde=${desde}&hasta=${hasta}`),
@@ -459,6 +606,20 @@ export const agro = {
     estudiantes: (f: FiltroReporte) => api<ReporteEstudiantes>(`/reportes/estudiantes?${consulta(f)}`),
     recomendaciones: (f: FiltroReporte) => api<ReporteRecomendaciones>(`/reportes/recomendaciones?${consulta(f)}`),
   },
+
+  resultados: (filtro: { estado?: EstadoRegistro; planificacion_id?: number; lote_id?: number } = {}) => {
+    const params = new URLSearchParams();
+    Object.entries(filtro).forEach(([k, v]) => v !== undefined && params.set(k, String(v)));
+    return api<Resultado[]>(`/resultados?${params}`);
+  },
+  afectaciones: (filtro: { lote_id?: number; planificacion_id?: number }) => {
+    const params = new URLSearchParams();
+    Object.entries(filtro).forEach(([k, v]) => v !== undefined && params.set(k, String(v)));
+    return api<Afectaciones>(`/afectaciones?${params}`);
+  },
+  porRevisar: () => api<{ por_revisar: number }>("/resultados/por-revisar"),
+  validarRegistro: (id: number, estado: EstadoRegistro, motivo?: string) =>
+    api<Resultado>(`/registros/${id}/validacion`, "PATCH", { estado, motivo }),
 
   recomendaciones: () => api<Recomendacion[]>("/recomendaciones"),
   guardarRecomendacion: (datos: Record<string, unknown>, id?: number) =>
