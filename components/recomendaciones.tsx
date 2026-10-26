@@ -2,11 +2,12 @@
 
 import { FormEvent, useState } from "react";
 import { Info, Lightbulb, Loader2, Pencil, Plus } from "lucide-react";
-import { agro, Prioridad, Recomendacion, TipoActividad } from "@/services/agronomia";
+import { agro, Recomendacion, TipoActividad } from "@/services/agronomia";
 import { MESES, MESES_CORTOS, edadTexto } from "@/lib/fechas";
 import {
   Cargando,
   Campo,
+  ESTILO_PRIORIDAD,
   ErrorCarga,
   Modal,
   PuntoColor,
@@ -18,12 +19,6 @@ import {
   useCarga,
 } from "./ui";
 import { cn } from "@/lib/utils";
-
-const PRIORIDAD: Record<Prioridad, string> = {
-  ALTA: "bg-destructive/10 text-destructive",
-  MEDIA: "bg-warning/15 text-warning-foreground dark:text-warning",
-  BAJA: "bg-muted text-muted-foreground",
-};
 
 const textoEdad = (r: Recomendacion) => {
   if (r.etapa_lote === "PREPARACION_TERRENO") return "Terreno en preparación";
@@ -319,7 +314,7 @@ export function Recomendaciones() {
                   </td>
                   <td className="px-4 py-3">
                     <span
-                      className={`rounded-md px-2 py-0.5 text-[11px] font-bold ${PRIORIDAD[r.prioridad]}`}
+                      className={`rounded-md px-2 py-0.5 text-[11px] font-bold ${ESTILO_PRIORIDAD[r.prioridad]}`}
                     >
                       {r.prioridad.toLowerCase()}
                     </span>

@@ -27,7 +27,7 @@ import {
   fechaRelativa,
   hoy,
 } from "@/lib/fechas";
-import { Cargando, ErrorCarga, PuntoColor, claseBoton, useCarga } from "./ui";
+import { Cargando, ErrorCarga, MarcaPrioridad, PuntoColor, claseBoton, useCarga } from "./ui";
 
 const CALENDARIO = "/dashboard/agronomia/calendario";
 
@@ -159,7 +159,7 @@ export function PanelDecisiones({ permisos }: { permisos: Set<string> }) {
         <Indicador
           titulo="Cumplimiento del mes"
           valor={cumplimiento === null ? "—" : `${cumplimiento}%`}
-          detalle={`${ind.finalizadas_mes} de ${ind.programadas_mes} tareas terminadas a tiempo`}
+          detalle={`${ind.finalizadas_mes} de ${ind.programadas_mes} tareas terminadas · ${ind.a_tiempo_mes} a tiempo`}
           tono={
             cumplimiento === null || cumplimiento >= 80 ? "bien" : cumplimiento >= 50 ? "alerta" : "peligro"
           }
@@ -265,7 +265,10 @@ export function PanelDecisiones({ permisos }: { permisos: Set<string> }) {
                       </span>
                       <PuntoColor color={e.color} />
                       <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm font-bold text-foreground">{e.titulo}</p>
+                        <p className="flex items-center gap-1.5 text-sm font-bold text-foreground">
+                          <MarcaPrioridad prioridad={e.prioridad} />
+                          <span className="truncate">{e.titulo}</span>
+                        </p>
                         <p className="truncate text-xs text-muted-foreground">
                           {e.lote} ·{" "}
                           {e.asignados ? `${e.finalizadas}/${e.asignados} terminadas` : "sin asignar"}

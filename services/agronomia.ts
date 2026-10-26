@@ -133,6 +133,8 @@ export interface Planificacion {
   serie_id: string | null;
   recomendacion_id: number | null;
   recomendacion: string | null;
+  /** La elige el docente; «vencida» la calcula el sistema con las fechas. */
+  prioridad: Prioridad;
   observacion: string | null;
   creado_por: string | null;
   insumos: { insumo_id: number; nombre: string; unidad: string; cantidad: number; stock: number }[];
@@ -194,6 +196,8 @@ export interface Panel {
     tareas_hoy: number;
     tareas_vencidas: number;
     finalizadas_mes: number;
+    /** Terminadas a más tardar en su fecha límite (solo las que tienen fecha de finalización). */
+    a_tiempo_mes: number;
     programadas_mes: number;
     insumos_bajo_minimo: number;
     sin_asignar: number;
@@ -208,6 +212,7 @@ export interface Panel {
     tipo: string;
     color: string | null;
     lote: string;
+    prioridad: Prioridad;
     asignados: number;
     finalizadas: number;
   }[];
@@ -233,6 +238,7 @@ export interface MiTarea {
   color: string | null;
   lote: string;
   titulo: string | null;
+  prioridad: Prioridad;
   hora_inicio: string | null;
   hora_fin: string | null;
   observacion: string | null;
@@ -264,6 +270,128 @@ export interface MovimientoInsumo {
   usuario: string | null;
   tarea_id: number | null;
 }
+
+// ---------------------------------------------------------------- reportes
+
+/** Situación de una tarea en los reportes (la calcula el sistema). */
+export type Situacion = "A_TIEMPO" | "CON_ATRASO" | "SIN_FECHA" | "VENCIDA" | "EN_CURSO" | "CANCELADA";
+
+export interface Conteo {
+  total: number;
+  a_tiempo: number;
+  con_atraso: number;
+  sin_fecha: number;
+  vencidas: number;
+  en_curso: number;
+  canceladas: number;
+  terminadas: number;
+  /** Terminadas sobre las que ya debían estar hechas; null si no hay. */
+  cumplimiento: number | null;
+  /** A tiempo sobre las terminadas con fecha conocida; null si no hay. */
+  puntualidad: number | null;
+}
+
+export interface FiltroReporte {
+  desde: string;
+  hasta: string;
+  lote_id?: number;
+  curso_id?: number;
+}
+
+export interface ReporteCumplimiento {
+  resumen: Conteo & { actividades_sin_asignar: number | null };
+  por_lote: (Conteo & { lote_id: number; lote: string })[];
+  por_tipo: (Conteo & { tipo: string; color: string | null })[];
+  por_prioridad: (Conteo & { prioridad: Prioridad })[];
+}
+
+export interface ReporteInsumos {
+  insumos: {
+    id: number;
+    nombre: string;
+    categoria: CategoriaInsumo;
+    unidad: string;
+    estado: "ACTIVO" | "INACTIVO";
+    stock_actual: number;
+    stock_minimo: number;
+    planificado: number;
+    usado: number;
+    entradas: number;
+    ajustes: number;
+  }[];
+  por_lote: { lote: string; insumo: string; unidad: string; planificado: number; usado: number }[];
+}
+
+export interface ReporteLote {
+  lote: Pick<
+    Lote,
+    | "id"
+    | "codigo_lote"
+    | "nombre_lote"
+    | "ubicacion"
+    | "area_hectareas"
+    | "etapa"
+    | "estado"
+    | "cantidad_arboles"
+    | "variedad"
+    | "fecha_siembra"
+    | "fecha_siembra_estimada"
+    | "edad_meses"
+  >;
+  resumen: Conteo;
+  actividades: {
+    id: number;
+    titulo: string;
+    fecha: string;
+    fecha_fin: string | null;
+    estado: "ACTIVA" | "CANCELADA";
+    prioridad: Prioridad;
+    tipo: string;
+    color: string | null;
+    recomendacion: string | null;
+    asignados: { nombre: string; situacion: Situacion; finalizada: string | null }[];
+    insumos: { nombre: string; unidad: string; planificado: number; usado: number }[];
+  }[];
+  tareas_sueltas: {
+    id: number;
+    fecha_inicio: string | null;
+    fecha_fin: string | null;
+    tipo: string;
+    color: string | null;
+    responsable: string;
+    situacion: Situacion;
+    observacion: string | null;
+  }[];
+}
+
+export type ReporteEstudiantes = (Conteo & {
+  id: number;
+  nombres: string;
+  apellidos: string;
+  cedula: string;
+  carrera: string | null;
+})[];
+
+export type ReporteRecomendaciones = {
+  id: number;
+  titulo: string;
+  tipo: string;
+  color: string | null;
+  prioridad: Prioridad;
+  activo: boolean;
+  fuente: string | null;
+  planificadas: number;
+  canceladas: number;
+  descartadas: number;
+  motivos: string[];
+}[];
+
+const consulta = (f: FiltroReporte) => {
+  const params = new URLSearchParams({ desde: f.desde, hasta: f.hasta });
+  if (f.lote_id) params.set("lote_id", String(f.lote_id));
+  if (f.curso_id) params.set("curso_id", String(f.curso_id));
+  return params.toString();
+};
 
 // ---------------------------------------------------------------- llamadas
 
@@ -323,6 +451,14 @@ export const agro = {
   inscritos: (id: number) => api<Estudiante[]>(`/cursos/${id}/estudiantes`),
   inscribir: (id: number, estudiantes: number[]) =>
     api<Estudiante[]>(`/cursos/${id}/estudiantes`, "PUT", { estudiantes }),
+
+  reportes: {
+    cumplimiento: (f: FiltroReporte) => api<ReporteCumplimiento>(`/reportes/cumplimiento?${consulta(f)}`),
+    insumos: (f: FiltroReporte) => api<ReporteInsumos>(`/reportes/insumos?${consulta(f)}`),
+    lote: (f: FiltroReporte) => api<ReporteLote>(`/reportes/lote?${consulta(f)}`),
+    estudiantes: (f: FiltroReporte) => api<ReporteEstudiantes>(`/reportes/estudiantes?${consulta(f)}`),
+    recomendaciones: (f: FiltroReporte) => api<ReporteRecomendaciones>(`/reportes/recomendaciones?${consulta(f)}`),
+  },
 
   recomendaciones: () => api<Recomendacion[]>("/recomendaciones"),
   guardarRecomendacion: (datos: Record<string, unknown>, id?: number) =>

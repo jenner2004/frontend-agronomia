@@ -1,7 +1,7 @@
 "use client";
 
 import { ReactNode, useCallback, useEffect, useRef, useState } from "react";
-import { AlertCircle, CheckCircle2, Loader2, Lock, RefreshCw, X } from "lucide-react";
+import { AlertCircle, ArrowDown, CheckCircle2, Loader2, Lock, RefreshCw, X } from "lucide-react";
 import { useSesion } from "./sesion";
 
 /** Clases comunes de los controles de formulario del módulo. */
@@ -238,6 +238,54 @@ export function EstadoBadge({ estado }: { estado: string }) {
       {TEXTO_ESTADO[estado] ?? estado}
     </span>
   );
+}
+
+// ------------------------------------------------------------------ prioridad
+
+/**
+ * Prioridad que elige el docente (ALTA, MEDIA, BAJA). No es lo mismo que una
+ * actividad vencida o urgente, que la calcula el sistema con las fechas.
+ */
+export const ESTILO_PRIORIDAD: Record<string, string> = {
+  ALTA: "bg-destructive/10 text-destructive",
+  MEDIA: "bg-warning/15 text-warning-foreground dark:text-warning",
+  BAJA: "bg-muted text-muted-foreground",
+};
+
+/** Para ordenar: las de prioridad alta primero. */
+export const ordenPrioridad = (prioridad: string) => ({ ALTA: 0, MEDIA: 1, BAJA: 2 })[prioridad] ?? 1;
+
+export function PrioridadBadge({ prioridad }: { prioridad: string }) {
+  return (
+    <span className={`rounded-md px-2 py-0.5 text-[11px] font-bold ${ESTILO_PRIORIDAD[prioridad] ?? ""}`}>
+      Prioridad {prioridad.toLowerCase()}
+    </span>
+  );
+}
+
+/**
+ * Marca compacta para el calendario. Es una marca y no un color, porque el
+ * color ya indica el tipo de actividad: «!» en las altas, flecha en las bajas;
+ * las de prioridad media (la habitual) no llevan marca.
+ */
+export function MarcaPrioridad({ prioridad }: { prioridad: string }) {
+  if (prioridad === "ALTA")
+    return (
+      <span
+        title="Prioridad alta"
+        aria-label="Prioridad alta"
+        className="flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full bg-destructive text-[9px] leading-none font-black text-destructive-foreground"
+      >
+        !
+      </span>
+    );
+  if (prioridad === "BAJA")
+    return (
+      <ArrowDown size={11} className="shrink-0 text-muted-foreground" aria-label="Prioridad baja">
+        <title>Prioridad baja</title>
+      </ArrowDown>
+    );
+  return null;
 }
 
 // ------------------------------------------------------------------ avisos
