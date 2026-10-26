@@ -2,7 +2,7 @@
 
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import { AlertTriangle, Lightbulb, Loader2, Plus, Trash2 } from "lucide-react";
-import { agro, Catalogos, Planificacion } from "@/services/agronomia";
+import { agro, Catalogos, Planificacion, Prioridad } from "@/services/agronomia";
 import { diferenciaDias, edadTexto, etapaCultivo, sumarDias } from "@/lib/fechas";
 import { SelectorEstudiantes } from "./selector-estudiantes";
 import { Campo, Modal, claseBoton, claseBotonSecundario, claseControl, mensajeError } from "./ui";
@@ -17,7 +17,15 @@ export interface ValoresIniciales {
   observacion?: string;
   recomendacion_id?: number;
   recomendacion?: string;
+  /** Al planificar desde una sugerencia, la de la recomendación. */
+  prioridad?: Prioridad;
 }
+
+const PRIORIDADES: { valor: Prioridad; texto: string }[] = [
+  { valor: "ALTA", texto: "Alta" },
+  { valor: "MEDIA", texto: "Media" },
+  { valor: "BAJA", texto: "Baja" },
+];
 
 interface FilaInsumo {
   insumo_id: number | "";
@@ -81,6 +89,7 @@ export function FormularioActividad({
   } | null>(null);
   const [titulo, setTitulo] = useState(p?.titulo ?? inicial.titulo ?? "");
   const [tituloTocado, setTituloTocado] = useState(!!(p?.titulo ?? inicial.titulo));
+  const [prioridad, setPrioridad] = useState<Prioridad>(p?.prioridad ?? inicial.prioridad ?? "MEDIA");
   const [fecha, setFecha] = useState(p?.fecha ?? inicial.fecha ?? "");
   const [todoElDia, setTodoElDia] = useState(
     p ? !p.hora_inicio : !inicial.hora_inicio && !!inicial.recomendacion_id,
@@ -152,6 +161,7 @@ export function FormularioActividad({
     }
     const comun = {
       titulo: tituloVisible.trim(),
+      prioridad,
       fecha,
       fecha_fin: variosDias && fechaFin ? fechaFin : null,
       hora_inicio: todoElDia ? null : horaInicio,
@@ -309,6 +319,38 @@ export function FormularioActividad({
                 ))}
               </select>
             </Campo>
+          </div>
+          {/* No va en <Campo> (un <label>): al tocar el texto se activaría el primer botón. */}
+          <div className="flex flex-col gap-1.5">
+            <span id="etiqueta-prioridad" className="text-xs font-bold text-foreground">
+              Prioridad
+            </span>
+            <div role="radiogroup" aria-labelledby="etiqueta-prioridad" className="flex gap-2">
+              {PRIORIDADES.map((x) => (
+                <button
+                  key={x.valor}
+                  type="button"
+                  role="radio"
+                  aria-checked={prioridad === x.valor}
+                  onClick={() => setPrioridad(x.valor)}
+                  className={cn(
+                    "flex-1 rounded-lg border px-3 py-2 text-sm font-bold transition-colors",
+                    prioridad === x.valor
+                      ? x.valor === "ALTA"
+                        ? "border-destructive bg-destructive/10 text-destructive"
+                        : "border-primary bg-primary/10 text-primary"
+                      : "border-border text-muted-foreground hover:bg-muted",
+                  )}
+                >
+                  {x.texto}
+                </button>
+              ))}
+            </div>
+            <span className="text-[11px] text-muted-foreground">
+              {inicial.recomendacion && !editar
+                ? "Tomada de la recomendación; puedes cambiarla"
+                : "La eliges tú. Si la actividad se atrasa, el sistema la marca aparte como vencida"}
+            </span>
           </div>
         </Seccion>
 

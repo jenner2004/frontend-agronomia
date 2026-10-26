@@ -3,7 +3,7 @@
 import { ClipboardList, Smartphone } from "lucide-react";
 import { agro } from "@/services/agronomia";
 import { fechaRelativa, hoy } from "@/lib/fechas";
-import { EstadoBadge, PuntoColor, useCarga } from "./ui";
+import { EstadoBadge, MarcaPrioridad, PuntoColor, useCarga } from "./ui";
 
 /**
  * Resumen de las tareas del estudiante. Solo lectura: el registro de la
@@ -35,7 +35,10 @@ export function MisTareas() {
             <li key={t.id} className="flex items-center gap-3 px-5 py-3">
               <PuntoColor color={t.color} />
               <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-bold text-foreground">{t.titulo ?? t.tipo}</p>
+                <p className="flex items-center gap-1.5 text-sm font-bold text-foreground">
+                  <MarcaPrioridad prioridad={t.prioridad} />
+                  <span className="truncate">{t.titulo ?? t.tipo}</span>
+                </p>
                 <p className="truncate text-xs text-muted-foreground">
                   {t.lote} · {t.fecha_inicio ? fechaRelativa(t.fecha_inicio) : "Sin fecha"}
                   {t.hora_inicio ? ` · ${t.hora_inicio}` : ""}

@@ -3,7 +3,7 @@
 import { DragEvent, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { CalendarDays, ChevronLeft, ChevronRight, Lightbulb, Plus, Repeat, Users } from "lucide-react";
-import { agro, Planificacion, Sugerencia } from "@/services/agronomia";
+import { agro, Planificacion, Prioridad, Sugerencia } from "@/services/agronomia";
 import {
   DIAS_CORTOS,
   MESES,
@@ -21,6 +21,7 @@ import {
 import { DetalleActividad, DetalleSugerencia } from "./detalle-actividad";
 import { FormularioActividad, ValoresIniciales } from "./formulario-actividad";
 import {
+  MarcaPrioridad,
   Modal,
   PuntoColor,
   Cargando,
@@ -29,6 +30,7 @@ import {
   claseControl,
   colorTipo,
   mensajeError,
+  ordenPrioridad,
   useAvisos,
   useCarga,
 } from "./ui";
@@ -92,13 +94,14 @@ function Evento({
         e.stopPropagation();
         onAbrir();
       }}
-      title={`${p.titulo} · ${p.lote}${sinAsignar ? " · sin asignar" : ""}`}
+      title={`${p.titulo} · ${p.lote} · prioridad ${p.prioridad.toLowerCase()}${sinAsignar ? " · sin asignar" : ""}`}
       className="group/ev flex w-full min-w-0 items-center gap-1 overflow-hidden rounded-md border-l-[3px] px-1.5 py-0.5 text-left text-[11px] leading-tight font-semibold text-foreground transition-[filter] hover:brightness-95 dark:hover:brightness-125"
       style={{ borderLeftColor: color, backgroundColor: `color-mix(in oklab, ${color} 16%, var(--card))` }}
     >
       {!compacto && p.hora_inicio && (
         <span className="shrink-0 tabular-nums opacity-70">{p.hora_inicio}</span>
       )}
+      <MarcaPrioridad prioridad={p.prioridad} />
       <span className="truncate">{p.titulo}</span>
       {sinAsignar && (
         <Users size={11} className="ml-auto shrink-0 text-destructive" aria-label="sin asignar" />
@@ -166,6 +169,7 @@ export function Calendario() {
   const [fecha, setFecha] = useState(fechaUrl ?? hoy());
   const [filtroLote, setFiltroLote] = useState<number | "">("");
   const [filtroTipo, setFiltroTipo] = useState<number | "">("");
+  const [filtroPrioridad, setFiltroPrioridad] = useState<Prioridad | "">("");
   const [verSugerencias, setVerSugerencias] = useState(true);
   const [formulario, setFormulario] = useState<{ inicial: ValoresIniciales; editar?: Planificacion } | null>(
     () =>
@@ -198,11 +202,19 @@ export function Calendario() {
   );
 
   const [planificaciones, sugerencias] = datos.datos ?? [[], []];
-  const filtrar = <T extends { lote_id: number; tipo_tarea_id: number }>(lista: T[]) =>
+  const filtrar = <T extends { lote_id: number; tipo_tarea_id: number; prioridad: Prioridad }>(lista: T[]) =>
     lista.filter(
-      (x) => (!filtroLote || x.lote_id === filtroLote) && (!filtroTipo || x.tipo_tarea_id === filtroTipo),
+      (x) =>
+        (!filtroLote || x.lote_id === filtroLote) &&
+        (!filtroTipo || x.tipo_tarea_id === filtroTipo) &&
+        (!filtroPrioridad || x.prioridad === filtroPrioridad),
     );
-  const visibles = filtrar(planificaciones);
+  // Dentro de cada día, las de prioridad alta primero y luego por hora.
+  const visibles = filtrar(planificaciones).sort(
+    (a, b) =>
+      ordenPrioridad(a.prioridad) - ordenPrioridad(b.prioridad) ||
+      (a.hora_inicio ?? "").localeCompare(b.hora_inicio ?? ""),
+  );
   const sugeridas = verSugerencias ? filtrar(sugerencias) : [];
   const detalle = planificaciones.find((p) => p.id === detalleId) ?? null;
 
@@ -506,7 +518,10 @@ export function Calendario() {
                             backgroundColor: `color-mix(in oklab, ${color} 18%, var(--card))`,
                           }}
                         >
-                          <p className="truncate font-bold">{p.titulo}</p>
+                          <p className="flex items-center gap-1 font-bold">
+                            <MarcaPrioridad prioridad={p.prioridad} />
+                            <span className="truncate">{p.titulo}</span>
+                          </p>
                           <p className="truncate opacity-70">
                             {p.hora_inicio}
                             {p.hora_fin ? `–${p.hora_fin}` : ""} · {p.lote}
@@ -613,6 +628,17 @@ export function Calendario() {
               {t.nombre}
             </option>
           ))}
+        </select>
+        <select
+          className={cn(claseControl, "h-9 w-auto")}
+          value={filtroPrioridad}
+          onChange={(e) => setFiltroPrioridad(e.target.value as Prioridad | "")}
+          aria-label="Filtrar por prioridad"
+        >
+          <option value="">Todas las prioridades</option>
+          <option value="ALTA">Prioridad alta</option>
+          <option value="MEDIA">Prioridad media</option>
+          <option value="BAJA">Prioridad baja</option>
         </select>
         <label className="flex h-9 cursor-pointer items-center gap-2 rounded-lg border border-border px-3 text-xs font-bold text-muted-foreground">
           <input
@@ -725,6 +751,7 @@ export function Calendario() {
               observacion: s.descripcion,
               recomendacion_id: s.recomendacion_id,
               recomendacion: s.titulo,
+              prioridad: s.prioridad,
             },
           });
         }}

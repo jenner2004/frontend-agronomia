@@ -133,6 +133,8 @@ export interface Planificacion {
   serie_id: string | null;
   recomendacion_id: number | null;
   recomendacion: string | null;
+  /** La elige el docente; «vencida» la calcula el sistema con las fechas. */
+  prioridad: Prioridad;
   observacion: string | null;
   creado_por: string | null;
   insumos: { insumo_id: number; nombre: string; unidad: string; cantidad: number; stock: number }[];
@@ -208,6 +210,7 @@ export interface Panel {
     tipo: string;
     color: string | null;
     lote: string;
+    prioridad: Prioridad;
     asignados: number;
     finalizadas: number;
   }[];
@@ -233,6 +236,7 @@ export interface MiTarea {
   color: string | null;
   lote: string;
   titulo: string | null;
+  prioridad: Prioridad;
   hora_inicio: string | null;
   hora_fin: string | null;
   observacion: string | null;

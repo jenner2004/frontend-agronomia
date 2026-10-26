@@ -15,11 +15,12 @@ import {
   XCircle,
 } from "lucide-react";
 import { agro, Catalogos, Planificacion, Sugerencia } from "@/services/agronomia";
-import { edadTexto, fechaCorta, fechaLarga } from "@/lib/fechas";
+import { edadTexto, fechaCorta, fechaLarga, hoy } from "@/lib/fechas";
 import { SelectorEstudiantes } from "./selector-estudiantes";
 import {
   EstadoBadge,
   Modal,
+  PrioridadBadge,
   PuntoColor,
   claseBoton,
   claseBotonSecundario,
@@ -51,6 +52,7 @@ export function DetalleActividad({
   if (!actividad) return null;
   const a = actividad;
   const terminadas = a.asignados.filter((x) => x.estado === "FINALIZADA").length;
+  const pendientes = a.asignados.length - terminadas;
 
   const guardarAsignacion = async () => {
     setOcupado(true);
@@ -155,6 +157,15 @@ export function DetalleActividad({
             <li className="flex items-center gap-2.5">
               <PuntoColor color={a.color} className="mx-[3px]" /> {a.tipo}
             </li>
+            {/* Prioridad = la elige el docente. Vencida = la calcula el sistema. */}
+            <li className="flex flex-wrap items-center gap-2">
+              <PrioridadBadge prioridad={a.prioridad} />
+              {pendientes > 0 && (a.fecha_fin ?? a.fecha) < hoy() && (
+                <span className="flex items-center gap-1 text-[11px] font-bold text-destructive">
+                  <AlertTriangle size={12} /> Vencida: {pendientes} sin terminar
+                </span>
+              )}
+            </li>
             <li className="flex items-center gap-2.5">
               <CalendarDays size={16} className="text-muted-foreground" />
               <span className="first-letter:uppercase">{fechaLarga(a.fecha)}</span>
@@ -247,12 +258,6 @@ export function DetalleActividad({
   );
 }
 
-const PRIORIDAD: Record<string, string> = {
-  ALTA: "bg-destructive/10 text-destructive",
-  MEDIA: "bg-warning/15 text-warning-foreground dark:text-warning",
-  BAJA: "bg-muted text-muted-foreground",
-};
-
 /** Sugerencia del calendario: planificarla o descartarla por este mes. */
 export function DetalleSugerencia({
   sugerencia,
@@ -326,9 +331,7 @@ export function DetalleSugerencia({
       ) : (
         <div className="space-y-4 text-sm">
           <div className="flex flex-wrap items-center gap-2">
-            <span className={`rounded-md px-2 py-0.5 text-[11px] font-bold ${PRIORIDAD[s.prioridad]}`}>
-              Prioridad {s.prioridad.toLowerCase()}
-            </span>
+            <PrioridadBadge prioridad={s.prioridad} />
             <span className="flex items-center gap-1.5 rounded-md bg-muted px-2 py-0.5 text-[11px] font-bold text-muted-foreground">
               <PuntoColor color={s.color} className="h-2 w-2" /> {s.tipo}
             </span>
