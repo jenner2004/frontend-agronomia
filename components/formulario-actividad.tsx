@@ -1,7 +1,7 @@
 "use client";
 
 import { FormEvent, useEffect, useMemo, useState } from "react";
-import { AlertTriangle, ClipboardList, Lightbulb, Loader2, Plus, ShieldAlert, Trash2 } from "lucide-react";
+import { AlertTriangle, Bug, ClipboardList, Lightbulb, Loader2, Plus, ShieldAlert, Trash2 } from "lucide-react";
 import { agro, Catalogos, Planificacion, Planta, Prioridad } from "@/services/agronomia";
 import { diferenciaDias, edadTexto, etapaCultivo, sumarDias } from "@/lib/fechas";
 import { ElegirPlantas } from "./elegir-plantas";
@@ -18,6 +18,10 @@ export interface ValoresIniciales {
   observacion?: string;
   recomendacion_id?: number;
   recomendacion?: string;
+  /** Al planificar la reinspección de una afectación de Sanidad, su título. */
+  reinspeccion?: string;
+  /** Plantas ya elegidas (la reinspección es de una planta). */
+  plantas?: number[];
   /** Al planificar desde una sugerencia, la de la recomendación. */
   prioridad?: Prioridad;
 }
@@ -83,7 +87,9 @@ export function FormularioActividad({
   const horaInicial = p?.hora_inicio ?? inicial.hora_inicio ?? "08:00";
   const [tipoId, setTipoId] = useState<number | "">(p?.tipo_tarea_id ?? inicial.tipo_tarea_id ?? "");
   const [loteId, setLoteId] = useState<number | "">(p?.lote_id ?? inicial.lote_id ?? "");
-  const [plantasElegidas, setPlantasElegidas] = useState<number[]>(p?.plantas.map((x) => x.id) ?? []);
+  const [plantasElegidas, setPlantasElegidas] = useState<number[]>(
+    p?.plantas.map((x) => x.id) ?? inicial.plantas ?? [],
+  );
   const [plantas, setPlantas] = useState<{ lote: number; lista: Planta[] } | null>(null);
   const [titulo, setTitulo] = useState(p?.titulo ?? inicial.titulo ?? "");
   const [tituloTocado, setTituloTocado] = useState(!!(p?.titulo ?? inicial.titulo));
@@ -234,6 +240,13 @@ export function FormularioActividad({
           <p className="flex items-start gap-2 rounded-lg bg-warning/10 px-3 py-2 text-xs font-semibold text-foreground">
             <Lightbulb size={14} className="mt-0.5 shrink-0 text-warning-foreground dark:text-warning" />
             Planificada a partir de la recomendación «{inicial.recomendacion}».
+          </p>
+        )}
+        {inicial.reinspeccion && !editar && (
+          <p className="flex items-start gap-2 rounded-lg bg-destructive/10 px-3 py-2 text-xs font-semibold text-foreground">
+            <Bug size={14} className="mt-0.5 shrink-0 text-destructive" />
+            {inicial.reinspeccion}: la planta tiene una afectación sin resolver. La registra la app de Sanidad
+            como seguimiento.
           </p>
         )}
 

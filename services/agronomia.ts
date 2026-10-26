@@ -216,10 +216,16 @@ export interface Planificacion {
   asignados: Asignado[];
 }
 
+/**
+ * Sugerencia del calendario: sale de una recomendación (edad del cultivo y mes)
+ * o es la reinspección de una afectación que Sanidad aún no resuelve.
+ */
 export interface Sugerencia {
+  origen: "RECOMENDACION" | "REINSPECCION";
   lote_id: number;
   lote: string;
-  recomendacion_id: number;
+  /** null en las reinspecciones. */
+  recomendacion_id: number | null;
   titulo: string;
   descripcion: string;
   tipo_tarea_id: number;
@@ -228,9 +234,20 @@ export interface Sugerencia {
   prioridad: Prioridad;
   frecuencia_dias: number | null;
   edad_meses: number | null;
-  fuente: string | null;
+  fuente?: string | null;
   fecha: string;
+  // Solo en las reinspecciones:
+  afectacion_id?: number;
+  planta_id?: number;
+  codigo_planta?: string;
+  severidad?: string;
+  dias?: number;
+  atrasada?: boolean;
 }
+
+/** Clave única de una sugerencia (para listas y para reabrir su detalle). */
+export const claveSugerencia = (s: Sugerencia) =>
+  s.origen === "REINSPECCION" ? `r-${s.afectacion_id}` : `${s.lote_id}-${s.recomendacion_id}-${s.fecha}`;
 
 export interface Recomendacion {
   id: number;
@@ -430,7 +447,25 @@ export interface ReporteInsumos {
   por_lote: { lote: string; insumo: string; unidad: string; planificado: number; usado: number }[];
 }
 
-/** Afectación que registró Sanidad (tabla fito_afectaciones de Abad; el ERP solo la lee). */
+export type EstadoAfectacion = "ABIERTA" | "EN_SEGUIMIENTO" | "RESUELTA" | "ANULADA";
+
+/** Tratamiento o seguimiento que Sanidad registró sobre una afectación. */
+export interface EventoAfectacion {
+  id: number;
+  tipo_evento: "TRATAMIENTO" | "SEGUIMIENTO";
+  fecha: string;
+  tarea_id: number | null;
+  insumo: string | null;
+  dosis: number | null;
+  dosis_unidad: string | null;
+  resultado: string | null;
+  severidad: string | null;
+  observacion: string | null;
+  estado: string;
+  registrado_por: string | null;
+}
+
+/** Afectación que registró Sanidad (bitácora fito_afectaciones de Abad; el ERP solo la lee). */
 export interface Afectacion {
   id: number;
   tarea_id: number | null;
@@ -445,10 +480,22 @@ export interface Afectacion {
   fecha_deteccion: string;
   severidad: string | null;
   observacion: string | null;
-  estado: string | null;
+  estado: EstadoAfectacion;
+  /** REGISTRADO / VALIDADO / ANULADO de la detección. */
+  estado_registro: string;
   fecha_resolucion: string | null;
+  fecha_ultimo_evento: string;
+  ultimo_resultado: string | null;
+  tratamientos: number;
+  /** Abierta o en seguimiento. */
   activa: boolean;
   registrado_por: string | null;
+  eventos: EventoAfectacion[];
+}
+
+export interface DiaReinspeccion {
+  severidad: "LEVE" | "MODERADA" | "SEVERA";
+  dias: number;
 }
 
 /** disponible = false mientras Sanidad no tenga su tabla en la base. */
@@ -622,6 +669,9 @@ export const agro = {
     api<Resultado>(`/registros/${id}/validacion`, "PATCH", { estado, motivo }),
 
   recomendaciones: () => api<Recomendacion[]>("/recomendaciones"),
+  diasReinspeccion: () => api<DiaReinspeccion[]>("/recomendaciones/reinspeccion"),
+  guardarDiasReinspeccion: (dias: DiaReinspeccion[]) =>
+    api<DiaReinspeccion[]>("/recomendaciones/reinspeccion", "PUT", { dias }),
   guardarRecomendacion: (datos: Record<string, unknown>, id?: number) =>
     api<Recomendacion>(id ? `/recomendaciones/${id}` : "/recomendaciones", id ? "PUT" : "POST", datos),
 };
