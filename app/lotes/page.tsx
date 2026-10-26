@@ -1,17 +1,17 @@
 import { Map as MapIcon } from "lucide-react";
-import { Lotes } from "@/components/lotes";
+import { Terrenos } from "@/components/terrenos";
 import { Encabezado, RequierePermiso } from "@/components/ui";
 
 export default function LotesPage() {
   return (
-    <RequierePermiso permisos={["AGRO_LOTES"]} titulo="Lotes y plantas">
+    <RequierePermiso permisos={["AGRO_LOTES"]} titulo="Terrenos, lotes y plantas">
       <div className="space-y-6">
         <Encabezado
           icono={<MapIcon size={24} />}
-          titulo="Lotes y plantaciones"
-          descripcion="Etapa, edad y número de árboles de cada lote. Abre un lote para ver su historial."
+          titulo="Terrenos, lotes y plantas"
+          descripcion="Cada terreno es una cuadrícula de árboles: repártelo en lotes y abre un lote para ver sus plantas y su historial."
         />
-        <Lotes />
+        <Terrenos />
       </div>
     </RequierePermiso>
   );
