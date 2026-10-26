@@ -1,5 +1,5 @@
 import { Lightbulb } from "lucide-react";
-import { Recomendaciones } from "@/components/recomendaciones";
+import { DiasReinspeccion, Recomendaciones } from "@/components/recomendaciones";
 import { Encabezado, RequierePermiso } from "@/components/ui";
 
 export default function RecomendacionesPage() {
@@ -12,6 +12,7 @@ export default function RecomendacionesPage() {
           descripcion="Reglas por edad de la plantación y mes del año que generan las sugerencias del calendario."
         />
         <Recomendaciones />
+        <DiasReinspeccion />
       </div>
     </RequierePermiso>
   );

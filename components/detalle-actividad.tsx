@@ -334,7 +334,10 @@ export function DetalleActividad({
   );
 }
 
-/** Sugerencia del calendario: planificarla o descartarla por este mes. */
+/**
+ * Sugerencia del calendario: planificarla o descartarla por este mes. Las
+ * reinspecciones no se descartan: desaparecen cuando Sanidad resuelve la afectación.
+ */
 export function DetalleSugerencia({
   sugerencia,
   onCerrar,
@@ -352,6 +355,7 @@ export function DetalleSugerencia({
 
   if (!sugerencia) return null;
   const s = sugerencia;
+  const reinspeccion = s.origen === "REINSPECCION";
 
   const descartar = async () => {
     setOcupado(true);
@@ -370,7 +374,7 @@ export function DetalleSugerencia({
       abierto
       onCerrar={onCerrar}
       titulo={s.titulo}
-      subtitulo={`Sugerencia para ${s.lote}`}
+      subtitulo={reinspeccion ? `Reinspección en ${s.lote}` : `Sugerencia para ${s.lote}`}
       pie={
         descartando ? (
           <>
@@ -383,9 +387,11 @@ export function DetalleSugerencia({
           </>
         ) : (
           <>
-            <button type="button" onClick={() => setDescartando(true)} className={claseBotonSecundario}>
-              Descartar
-            </button>
+            {!reinspeccion && (
+              <button type="button" onClick={() => setDescartando(true)} className={claseBotonSecundario}>
+                Descartar
+              </button>
+            )}
             <button type="button" onClick={() => onPlanificar(s)} className={claseBoton}>
               Planificar
             </button>
@@ -418,10 +424,19 @@ export function DetalleSugerencia({
             )}
           </div>
           <p className="text-foreground">{s.descripcion}</p>
-          <p className="text-xs text-muted-foreground">
-            Se sugiere para el <span className="font-semibold">{fechaLarga(s.fecha)}</span>
-            {s.edad_meses !== null && ` porque la plantación tendrá ${edadTexto(s.edad_meses)}`}.
-          </p>
+          {reinspeccion ? (
+            <p className="text-xs text-muted-foreground">
+              {s.atrasada ? "Ya pasó la fecha sugerida: conviene hacerla " : "Se sugiere para el "}
+              <span className="font-semibold">{s.atrasada ? "hoy" : fechaLarga(s.fecha)}</span>. Se planifica
+              sobre la planta {s.codigo_planta}; deja de sugerirse cuando Sanidad registre que se controló o
+              que era una falsa alarma. Los días se cambian en Recomendaciones.
+            </p>
+          ) : (
+            <p className="text-xs text-muted-foreground">
+              Se sugiere para el <span className="font-semibold">{fechaLarga(s.fecha)}</span>
+              {s.edad_meses !== null && ` porque la plantación tendrá ${edadTexto(s.edad_meses)}`}.
+            </p>
+          )}
           {s.fuente && <p className="text-[11px] text-muted-foreground">Fuente: {s.fuente}</p>}
         </div>
       )}

@@ -355,3 +355,70 @@ export function Recomendaciones() {
     </div>
   );
 }
+
+const SEVERIDADES = [
+  { valor: "LEVE", texto: "Leve" },
+  { valor: "MODERADA", texto: "Moderada" },
+  { valor: "SEVERA", texto: "Severa" },
+] as const;
+
+/**
+ * Cada cuántos días el calendario sugiere reinspeccionar una afectación que
+ * Sanidad aún no resuelve, según su severidad (cuenta desde su último registro).
+ */
+export function DiasReinspeccion() {
+  const { datos, error, cargando, recargar } = useCarga(() => agro.diasReinspeccion());
+  const [cambios, setCambios] = useState<Record<string, string>>({});
+  const [guardando, setGuardando] = useState(false);
+  const { mostrar, nodo } = useAvisos();
+
+  if (error) return <ErrorCarga mensaje={error} onReintentar={recargar} />;
+  if (cargando && !datos) return <Cargando />;
+  const valor = (sev: string) => cambios[sev] ?? String(datos?.find((d) => d.severidad === sev)?.dias ?? "");
+  const validos = SEVERIDADES.every((s) => /^\d+$/.test(valor(s.valor)) && +valor(s.valor) >= 1 && +valor(s.valor) <= 90);
+
+  const guardar = async (e: FormEvent) => {
+    e.preventDefault();
+    setGuardando(true);
+    try {
+      await agro.guardarDiasReinspeccion(SEVERIDADES.map((s) => ({ severidad: s.valor, dias: Number(valor(s.valor)) })));
+      setCambios({});
+      recargar();
+      mostrar("Días de reinspección guardados");
+    } catch (err) {
+      mostrar(mensajeError(err), "error");
+    } finally {
+      setGuardando(false);
+    }
+  };
+
+  return (
+    <form onSubmit={guardar} className="space-y-3 rounded-2xl border border-border bg-card p-4">
+      {nodo}
+      <div>
+        <h2 className="font-bold text-foreground">Reinspección de afectaciones (Sanidad)</h2>
+        <p className="text-xs text-muted-foreground">
+          Días después del último registro de Sanidad en que el calendario sugiere volver a revisar una planta
+          afectada. Son valores de ejemplo: ajústalos con el tutor o un agrónomo.
+        </p>
+      </div>
+      <div className="flex flex-wrap items-end gap-3">
+        {SEVERIDADES.map((s) => (
+          <Campo key={s.valor} etiqueta={s.texto}>
+            <input
+              type="number"
+              min={1}
+              max={90}
+              className={cn(claseControl, "w-24")}
+              value={valor(s.valor)}
+              onChange={(e) => setCambios({ ...cambios, [s.valor]: e.target.value })}
+            />
+          </Campo>
+        ))}
+        <button type="submit" className={claseBoton} disabled={guardando || !validos || !Object.keys(cambios).length}>
+          {guardando && <Loader2 size={16} className="animate-spin" />} Guardar
+        </button>
+      </div>
+    </form>
+  );
+}

@@ -1,7 +1,7 @@
 "use client";
 
 import { Bug, ShieldAlert } from "lucide-react";
-import type { Afectacion, Afectaciones } from "@/services/agronomia";
+import type { Afectacion, Afectaciones, EventoAfectacion } from "@/services/agronomia";
 import { fechaCorta } from "@/lib/fechas";
 import { cn } from "@/lib/utils";
 
@@ -16,15 +16,34 @@ export const plantasAfectadas = (a: Afectacion[] | undefined) => [
   ...new Set((a ?? []).filter((x) => x.activa).map((x) => x.planta_id)),
 ];
 
+const RESULTADO: Record<string, string> = {
+  MEJORO: "mejoró",
+  SIN_CAMBIOS: "sin cambios",
+  EMPEORO: "empeoró",
+  CONTROLADA: "controlada",
+  DESCARTADA: "falsa alarma",
+};
+
 function estadoTexto(a: Afectacion) {
-  if (a.estado === "ANULADO") return "Anulada";
-  if (a.fecha_resolucion) return `Resuelta el ${fechaCorta(a.fecha_resolucion, true)}`;
-  return "Activa";
+  if (a.estado === "ANULADA") return "Anulada";
+  if (a.estado === "RESUELTA") {
+    const como = a.ultimo_resultado === "DESCARTADA" ? "Descartada" : "Resuelta";
+    return a.fecha_resolucion ? `${como} el ${fechaCorta(a.fecha_resolucion, true)}` : como;
+  }
+  return a.estado === "EN_SEGUIMIENTO" ? "En seguimiento" : "Abierta";
+}
+
+function textoEvento(e: EventoAfectacion) {
+  if (e.tipo_evento === "TRATAMIENTO") {
+    const dosis = e.dosis ? ` ${e.dosis.toLocaleString("es-EC")} ${e.dosis_unidad ?? ""}`.trimEnd() : "";
+    return `Tratamiento${e.insumo ? `: ${e.insumo}${dosis}` : ""}`;
+  }
+  return `Seguimiento: ${RESULTADO[e.resultado ?? ""] ?? e.resultado}${e.severidad ? ` (${e.severidad.toLowerCase()})` : ""}`;
 }
 
 /**
- * Afectaciones que registró Sanidad (Abad). Solo se leen: se registran,
- * validan y resuelven en la app de Sanidad.
+ * Afectaciones que registró Sanidad (Abad), con sus tratamientos y
+ * seguimientos. Solo se leen: se registran, validan y resuelven en la app de Sanidad.
  */
 export function ListaAfectaciones({
   datos,
@@ -77,6 +96,17 @@ export function ListaAfectaciones({
             </span>
           </span>
           {a.observacion && <p className="w-full text-xs text-muted-foreground">{a.observacion}</p>}
+          {a.eventos.length > 0 && (
+            <ol className="w-full space-y-0.5 border-l-2 border-border pl-3 text-xs text-muted-foreground">
+              {a.eventos.map((e) => (
+                <li key={e.id} className={cn(e.estado === "ANULADO" && "line-through opacity-60")}>
+                  <span className="font-semibold text-foreground">{fechaCorta(e.fecha, true)}</span> · {textoEvento(e)}
+                  {e.registrado_por && ` · ${e.registrado_por}`}
+                  {e.observacion && ` · ${e.observacion}`}
+                </li>
+              ))}
+            </ol>
+          )}
         </li>
       ))}
     </ul>

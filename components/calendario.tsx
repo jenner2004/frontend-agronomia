@@ -2,8 +2,8 @@
 
 import { DragEvent, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { CalendarDays, ChevronLeft, ChevronRight, Lightbulb, Plus, Repeat, Users } from "lucide-react";
-import { agro, Planificacion, Prioridad, Sugerencia } from "@/services/agronomia";
+import { Bug, CalendarDays, ChevronLeft, ChevronRight, Lightbulb, Plus, Repeat, Users } from "lucide-react";
+import { agro, claveSugerencia, Planificacion, Prioridad, Sugerencia } from "@/services/agronomia";
 import {
   DIAS_CORTOS,
   MESES,
@@ -124,7 +124,11 @@ function EventoSugerido({ s, onAbrir }: { s: Sugerencia; onAbrir: () => void }) 
       className="flex w-full min-w-0 items-center gap-1 overflow-hidden rounded-md border border-dashed px-1.5 py-0.5 text-left text-[11px] leading-tight font-semibold text-muted-foreground opacity-80 transition-opacity hover:opacity-100"
       style={{ borderColor: colorTipo(s.color) }}
     >
-      <Lightbulb size={10} className="shrink-0" />
+      {s.origen === "REINSPECCION" ? (
+        <Bug size={10} className="shrink-0 text-destructive" />
+      ) : (
+        <Lightbulb size={10} className="shrink-0" />
+      )}
       <span className="truncate">{s.titulo}</span>
     </button>
   );
@@ -434,7 +438,7 @@ export function Calendario() {
                     .filter((s) => s.fecha === dia)
                     .map((s) => (
                       <EventoSugerido
-                        key={`${s.lote_id}-${s.recomendacion_id}`}
+                        key={claveSugerencia(s)}
                         s={s}
                         onAbrir={() => setSugerencia(s)}
                       />
@@ -710,7 +714,7 @@ export function Calendario() {
             {sugeridas
               .filter((s) => s.fecha === listaDia)
               .map((s) => (
-                <li key={`${s.lote_id}-${s.recomendacion_id}`}>
+                <li key={claveSugerencia(s)}>
                   <button
                     type="button"
                     onClick={() => {
@@ -735,7 +739,7 @@ export function Calendario() {
       )}
       <DetalleSugerencia
         key={
-          sugerencia ? `${sugerencia.lote_id}-${sugerencia.recomendacion_id}-${sugerencia.fecha}` : "ninguna"
+          sugerencia ? claveSugerencia(sugerencia) : "ninguna"
         }
         sugerencia={sugerencia}
         onCerrar={() => setSugerencia(null)}
@@ -749,8 +753,10 @@ export function Calendario() {
               tipo_tarea_id: s.tipo_tarea_id,
               titulo: `${s.titulo} · ${s.lote}`,
               observacion: s.descripcion,
-              recomendacion_id: s.recomendacion_id,
-              recomendacion: s.titulo,
+              recomendacion_id: s.recomendacion_id ?? undefined,
+              recomendacion: s.origen === "RECOMENDACION" ? s.titulo : undefined,
+              reinspeccion: s.origen === "REINSPECCION" ? s.titulo : undefined,
+              plantas: s.planta_id ? [s.planta_id] : undefined,
               prioridad: s.prioridad,
             },
           });
