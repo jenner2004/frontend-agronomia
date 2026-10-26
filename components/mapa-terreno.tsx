@@ -44,7 +44,7 @@ export function MapaTerreno({
   onLote,
   onPlanta,
   soloLote,
-  plantaElegida,
+  elegidas = [],
 }: {
   columnas: number;
   filas: number;
@@ -54,7 +54,8 @@ export function MapaTerreno({
   onLote?: (id: number) => void;
   onPlanta?: (p: PlantaEnMapa) => void;
   soloLote?: Rectangulo;
-  plantaElegida?: number | null;
+  /** Plantas marcadas (la elegida en el detalle del lote, o las de una actividad). */
+  elegidas?: number[];
 }) {
   const [arrastre, setArrastre] = useState<{ f0: number; c0: number; f1: number; c1: number } | null>(null);
   const zona = soloLote ?? { fila_inicio: 1, fila_fin: filas, col_inicio: 1, col_fin: columnas };
@@ -140,7 +141,7 @@ export function MapaTerreno({
                     lote ? "cursor-pointer hover:brightness-110" : onSeleccion ? "cursor-crosshair" : "",
                     !lote && "border border-dashed border-border bg-muted/30",
                     elegida && "ring-2 ring-primary ring-offset-1 ring-offset-background",
-                    plantaElegida && planta?.id === plantaElegida && "ring-2 ring-foreground",
+                    planta && elegidas.includes(planta.id) && "ring-2 ring-foreground ring-offset-1 ring-offset-background",
                   )}
                   style={{
                     width: celda,
@@ -153,6 +154,9 @@ export function MapaTerreno({
                   }}
                 >
                   {muerta && <span className="text-muted-foreground">×</span>}
+                  {planta && !muerta && elegidas.includes(planta.id) && (
+                    <span className="text-[11px] text-card">✓</span>
+                  )}
                   {planta?.estado_planta === "ENFERMA" && (
                     <span className="h-2 w-2 rounded-full bg-destructive ring-1 ring-card" />
                   )}

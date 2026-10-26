@@ -365,7 +365,7 @@ function PlantasDelLote({ lote, plantas, onCambio }: { lote: Lote; plantas: Plan
         soloLote={rect}
         lotes={[{ id: lote.id, nombre: lote.nombre_lote, color: colorLote(0), ...rect }]}
         plantas={plantas}
-        plantaElegida={elegida?.id}
+        elegidas={elegida ? [elegida.id] : []}
         onPlanta={(p) => setElegida(plantas.find((x) => x.id === p.id) ?? null)}
       />
       <LeyendaMapa conLibres={false} />

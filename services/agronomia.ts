@@ -30,13 +30,28 @@ export type CategoriaInsumo =
   | "HERRAMIENTA"
   | "OTRO";
 
+/** App que registra el resultado: Producción (Jordan) o Sanidad (Abad). */
+export type AppRegistro = "PRODUCCION" | "SANIDAD";
+
+/** Dato que devuelve el estudiante: una columna genérica de `registros` con su etiqueta. */
+export interface CampoRegistro {
+  campo: string;
+  etiqueta: string;
+  unidad: string | null;
+  obligatorio: boolean;
+}
+
 export interface TipoActividad {
   id: number;
   nombre: string;
   descripcion: string | null;
   color: string | null;
   consume_insumos: boolean;
+  app_registro: AppRegistro;
+  campos: CampoRegistro[];
 }
+
+export type PlantaDeActividad = Pick<Planta, "id" | "codigo_planta" | "estado_planta" | "fila" | "columna">;
 
 export interface LoteResumen {
   id: number;
@@ -180,6 +195,10 @@ export interface Planificacion {
   lote: string;
   planta_id: number | null;
   planta: string | null;
+  /** Plantas concretas (vacío = todo el lote). */
+  plantas: PlantaDeActividad[];
+  app_registro: AppRegistro;
+  campos: CampoRegistro[];
   curso_id: number | null;
   curso: string | null;
   fecha: string;

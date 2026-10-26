@@ -4,6 +4,7 @@ import { useState } from "react";
 import {
   AlertTriangle,
   CalendarDays,
+  ClipboardList,
   Clock,
   Lightbulb,
   Loader2,
@@ -11,6 +12,7 @@ import {
   Package,
   Pencil,
   Repeat,
+  ShieldAlert,
   Users,
   XCircle,
 } from "lucide-react";
@@ -181,8 +183,32 @@ export function DetalleActividad({
               )}
             </li>
             <li className="flex items-center gap-2.5">
-              <MapPin size={16} className="text-muted-foreground" /> {a.lote}
-              {a.planta && <span className="text-muted-foreground">· planta {a.planta}</span>}
+              <MapPin size={16} className="shrink-0 text-muted-foreground" />
+              <span>
+                {a.lote}
+                <span className="text-muted-foreground">
+                  {" · "}
+                  {a.plantas.length === 0
+                    ? "todo el lote"
+                    : a.plantas.length <= 6
+                      ? `plantas ${a.plantas.map((x) => x.codigo_planta).join(", ")}`
+                      : `${a.plantas.length} plantas elegidas`}
+                </span>
+              </span>
+            </li>
+            <li className="flex items-center gap-2.5 text-muted-foreground">
+              {a.app_registro === "SANIDAD" ? (
+                <>
+                  <ShieldAlert size={16} className="shrink-0" /> Se registra en la app de Sanidad
+                </>
+              ) : (
+                <>
+                  <ClipboardList size={16} className="shrink-0" />
+                  {a.campos.length
+                    ? `Devuelven: ${a.campos.map((c) => (c.unidad ? `${c.etiqueta} (${c.unidad})` : c.etiqueta)).join(", ")}`
+                    : "Devuelven la descripción de lo realizado"}
+                </>
+              )}
             </li>
             {a.recomendacion && (
               <li className="flex items-center gap-2.5 text-muted-foreground">
