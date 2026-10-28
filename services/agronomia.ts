@@ -39,6 +39,8 @@ export interface CampoRegistro {
   etiqueta: string;
   unidad: string | null;
   obligatorio: boolean;
+  /** Campos de lista: la app guarda `valor` y se muestra `etiqueta`. */
+  opciones: { valor: string; etiqueta: string }[] | null;
 }
 
 export interface TipoActividad {
@@ -347,6 +349,10 @@ export interface Resultado {
   tarea_id: number;
   estado: EstadoRegistro;
   descripcion: string | null;
+  /** Planta del registro (una fila por tarea y planta); null = registro de toda la tarea. */
+  planta_id: number | null;
+  codigo_planta: string | null;
+  fecha_registro: string;
   datos: { campo: string; etiqueta: string; unidad: string | null; valor: string | number }[];
   /** Datos obligatorios del tipo que no se llenaron. */
   faltan: string[];
@@ -667,6 +673,9 @@ export const agro = {
   porRevisar: () => api<{ por_revisar: number }>("/resultados/por-revisar"),
   validarRegistro: (id: number, estado: EstadoRegistro, motivo?: string) =>
     api<Resultado>(`/registros/${id}/validacion`, "PATCH", { estado, motivo }),
+  /** Valida o anula todos los registros por revisar de una tarea (uno por planta). */
+  validarTarea: (tareaId: number, estado: Exclude<EstadoRegistro, "REGISTRADO">, motivo?: string) =>
+    api<Resultado[]>(`/tareas/${tareaId}/registros/validacion`, "PATCH", { estado, motivo }),
 
   recomendaciones: () => api<Recomendacion[]>("/recomendaciones"),
   diasReinspeccion: () => api<DiaReinspeccion[]>("/recomendaciones/reinspeccion"),

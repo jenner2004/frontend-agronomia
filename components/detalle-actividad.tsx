@@ -19,7 +19,7 @@ import {
 import { agro, Catalogos, Planificacion, Resultado, Sugerencia } from "@/services/agronomia";
 import { edadTexto, fechaCorta, fechaLarga, hoy } from "@/lib/fechas";
 import { ListaAfectaciones } from "./afectaciones";
-import { TarjetaResultado } from "./resultados";
+import { agruparPorTarea, GrupoResultados } from "./resultados";
 import { SelectorEstudiantes } from "./selector-estudiantes";
 import {
   EstadoBadge,
@@ -69,8 +69,15 @@ function ResultadosDeActividad({ id }: { id: number }) {
         <p className="text-xs text-muted-foreground">Las tareas terminadas aún no tienen datos registrados.</p>
       ) : (
         <div className="space-y-2">
-          {lista.map((r) => (
-            <TarjetaResultado key={r.id} r={r} compacta onCambio={(n) => setCambios((c) => ({ ...c, [n.id]: n }))} />
+          {agruparPorTarea(lista).map((g) => (
+            <GrupoResultados
+              key={g[0].tarea_id}
+              registros={g}
+              compacta
+              onCambio={(cambiados) =>
+                setCambios((c) => ({ ...c, ...Object.fromEntries(cambiados.map((n) => [n.id, n])) }))
+              }
+            />
           ))}
         </div>
       )}

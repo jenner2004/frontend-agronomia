@@ -1,7 +1,17 @@
 "use client";
 
 import { useState } from "react";
-import { AlertTriangle, CheckCircle2, ClipboardCheck, Loader2, MapPin, Package, RotateCcw, XCircle } from "lucide-react";
+import {
+  AlertTriangle,
+  CheckCircle2,
+  ClipboardCheck,
+  Loader2,
+  MapPin,
+  Package,
+  RotateCcw,
+  Sprout,
+  XCircle,
+} from "lucide-react";
 import { agro, EstadoRegistro, Resultado } from "@/services/agronomia";
 import { fechaCorta } from "@/lib/fechas";
 import { cn } from "@/lib/utils";
@@ -78,7 +88,16 @@ export function TarjetaResultado({
       <header className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
           {compacta ? (
-            <p className="font-bold text-foreground">{r.estudiante}</p>
+            <p className="font-bold text-foreground">
+              {r.codigo_planta ? (
+                <>
+                  <Sprout size={13} className="mr-1 inline text-primary" />
+                  Planta {r.codigo_planta}
+                </>
+              ) : (
+                r.estudiante
+              )}
+            </p>
           ) : (
             <>
               <p className="flex items-center gap-2 font-bold text-foreground">
@@ -86,7 +105,9 @@ export function TarjetaResultado({
               </p>
               <p className="text-xs text-muted-foreground">
                 {r.estudiante} · <MapPin size={11} className="inline" /> {r.lote}
-                {r.plantas.length > 0 &&
+                {r.codigo_planta && ` · planta ${r.codigo_planta}`}
+                {!r.codigo_planta &&
+                  r.plantas.length > 0 &&
                   ` · ${r.plantas.length <= 3 ? r.plantas.map((p) => p.codigo_planta).join(", ") : `${r.plantas.length} plantas`}`}
               </p>
             </>
@@ -204,6 +225,82 @@ export function TarjetaResultado({
   );
 }
 
+/** Los registros de una misma tarea, juntos (uno por planta). */
+export function agruparPorTarea(lista: Resultado[]) {
+  const grupos = new Map<number, Resultado[]>();
+  for (const r of lista) grupos.set(r.tarea_id, [...(grupos.get(r.tarea_id) ?? []), r]);
+  return [...grupos.values()];
+}
+
+/**
+ * Una tarea con varios registros (uno por planta): encabezado de la tarea, botón
+ * para validar todos los que esperan revisión y la tarjeta de cada planta.
+ * Con un solo registro se muestra solo su tarjeta.
+ */
+export function GrupoResultados({
+  registros,
+  onCambio,
+  compacta,
+}: {
+  registros: Resultado[];
+  onCambio: (cambiados: Resultado[], mensaje: string) => void;
+  compacta?: boolean;
+}) {
+  const [ocupado, setOcupado] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const r = registros[0];
+  if (registros.length === 1) {
+    return <TarjetaResultado r={r} compacta={compacta} onCambio={(n, m) => onCambio([n], m)} />;
+  }
+  const porRevisar = registros.filter((x) => x.estado === "REGISTRADO").length;
+
+  const validarTodos = async () => {
+    setOcupado(true);
+    setError(null);
+    try {
+      const cambiados = await agro.validarTarea(r.tarea_id, "VALIDADO");
+      onCambio(cambiados, `${cambiados.length} registros validados`);
+    } catch (e) {
+      setError(mensajeError(e));
+    } finally {
+      setOcupado(false);
+    }
+  };
+
+  return (
+    <section className="space-y-2 rounded-2xl border border-border bg-muted/30 p-3 lg:col-span-2">
+      <header className="flex flex-wrap items-center justify-between gap-2 px-1">
+        <div className="min-w-0">
+          <p className="flex items-center gap-2 text-sm font-bold text-foreground">
+            {!compacta && <PuntoColor color={r.color} />} {compacta ? r.estudiante : (r.titulo ?? r.tipo)}
+          </p>
+          <p className="text-xs text-muted-foreground">
+            {!compacta && (
+              <>
+                {r.estudiante} · <MapPin size={11} className="inline" /> {r.lote} ·{" "}
+              </>
+            )}
+            {registros.length} plantas registradas
+            {porRevisar > 0 && ` · ${porRevisar} por revisar`}
+          </p>
+        </div>
+        {porRevisar > 1 && (
+          <button type="button" className={claseBoton} disabled={ocupado} onClick={validarTodos}>
+            {ocupado ? <Loader2 size={15} className="animate-spin" /> : <CheckCircle2 size={15} />} Validar los{" "}
+            {porRevisar}
+          </button>
+        )}
+      </header>
+      {error && <p className="px-1 text-xs font-semibold text-destructive">{error}</p>}
+      <div className="grid gap-2 lg:grid-cols-2">
+        {registros.map((x) => (
+          <TarjetaResultado key={x.id} r={x} compacta onCambio={(n, m) => onCambio([n], m)} />
+        ))}
+      </div>
+    </section>
+  );
+}
+
 /** Pantalla «Resultados»: lo que devolvieron los estudiantes, para validarlo o anularlo. */
 export function Resultados() {
   const [estado, setEstado] = useState<EstadoRegistro | "TODOS">("REGISTRADO");
@@ -269,12 +366,12 @@ export function Resultados() {
         />
       ) : (
         <div className="grid gap-3 lg:grid-cols-2">
-          {visibles.map((r) => (
-            <TarjetaResultado
-              key={r.id}
-              r={r}
-              onCambio={(nuevo, mensaje) => {
-                setCambios((c) => ({ ...c, [nuevo.id]: nuevo }));
+          {agruparPorTarea(visibles).map((g) => (
+            <GrupoResultados
+              key={g[0].tarea_id}
+              registros={g}
+              onCambio={(cambiados, mensaje) => {
+                setCambios((c) => ({ ...c, ...Object.fromEntries(cambiados.map((n) => [n.id, n])) }));
                 mostrar(mensaje);
               }}
             />
