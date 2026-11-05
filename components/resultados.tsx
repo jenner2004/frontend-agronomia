@@ -172,12 +172,15 @@ export function TarjetaResultado({
         <div className="space-y-2">
           <textarea
             className={cn(claseControl, "h-auto min-h-16 py-2")}
-            placeholder="Motivo (lo verá en el historial): datos incompletos, valores imposibles…"
+            placeholder="Motivo (lo verá el estudiante): datos incompletos, valores imposibles…"
             value={motivo}
             maxLength={500}
             onChange={(e) => setMotivo(e.target.value)}
             autoFocus
           />
+          <p className="text-[11px] text-muted-foreground">
+            Si la tarea estaba finalizada, vuelve a «En proceso» para que el estudiante la corrija.
+          </p>
           <div className="flex flex-wrap justify-end gap-2">
             <button type="button" className={claseBotonSecundario} onClick={() => setAnulando(false)}>
               No anular
