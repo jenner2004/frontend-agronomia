@@ -1,6 +1,7 @@
+import { Suspense } from "react";
 import { Map as MapIcon } from "lucide-react";
 import { Terrenos } from "@/components/terrenos";
-import { Encabezado, RequierePermiso } from "@/components/ui";
+import { Cargando, Encabezado, RequierePermiso } from "@/components/ui";
 
 export default function LotesPage() {
   return (
@@ -11,7 +12,10 @@ export default function LotesPage() {
           titulo="Terrenos, lotes y plantas"
           descripcion="Cada terreno es una cuadrícula de árboles: repártelo en lotes y abre un lote para ver sus plantas y su historial."
         />
-        <Terrenos />
+        {/* Terrenos lee ?lote= de la URL (useSearchParams necesita Suspense). */}
+        <Suspense fallback={<Cargando />}>
+          <Terrenos />
+        </Suspense>
       </div>
     </RequierePermiso>
   );

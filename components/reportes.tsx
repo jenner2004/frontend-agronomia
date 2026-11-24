@@ -20,6 +20,7 @@ import {
   ReporteInsumos,
   ReporteLote,
   ReporteRecomendaciones,
+  SemanaAmbiente,
   Situacion,
 } from "@/services/agronomia";
 import { MESES, edadTexto, etapaCultivo, fechaCorta, hoy, inicioMes, sumarDias, sumarMeses } from "@/lib/fechas";
@@ -36,6 +37,7 @@ import {
   useCarga,
 } from "./ui";
 import { ListaAfectaciones } from "./afectaciones";
+import { valorConUnidad } from "./condiciones";
 import { cn } from "@/lib/utils";
 
 // ------------------------------------------------------------------ filtros
@@ -519,6 +521,9 @@ function VistaLote({ d }: { d: ReporteLote }) {
           <ListaAfectaciones datos={d.sanidad} vacio="Sanidad no registró afectaciones en este lote durante el periodo." />
         </div>
       </Seccion>
+      <Seccion titulo="Condiciones ambientales por semana">
+        <TablaAmbiente d={d} />
+      </Seccion>
       {d.tareas_sueltas.length > 0 && (
         <Seccion titulo="Tareas anteriores al calendario">
           <table className={claseTabla}>
@@ -547,6 +552,85 @@ function VistaLote({ d }: { d: ReporteLote }) {
       )}
       {d.resumen.sin_fecha > 0 && <p className="text-xs text-muted-foreground">{NOTA_SIN_FECHA}</p>}
     </div>
+  );
+}
+
+/**
+ * Temperatura y humedad del suelo por semana (sensores de Monitoreo ambiental),
+ * junto a los riegos planificados esa semana: sirve para ver si se regó cuando
+ * la humedad estaba baja.
+ */
+function TablaAmbiente({ d }: { d: ReporteLote }) {
+  const { disponible, semanas } = d.ambiente;
+  if (semanas.length === 0) {
+    return (
+      <p className="px-4 py-6 text-center text-xs text-muted-foreground">
+        {disponible
+          ? "Los sensores de este lote no tienen lecturas en el periodo."
+          : "El módulo de Monitoreo ambiental aún no tiene datos en la base."}
+      </p>
+    );
+  }
+  const lunes = [...new Set(semanas.map((s) => s.semana))].sort().reverse();
+  const de = (semana: string, tipo: "TEMPERATURA" | "HUMEDAD") =>
+    semanas.find((s) => s.semana === semana && s.tipo === tipo);
+  const celda = (s: SemanaAmbiente | undefined) =>
+    s ? (
+      <span className="tabular-nums">
+        <span className="font-semibold">{valorConUnidad(s.promedio, s.unidad)}</span>
+        <span className="text-muted-foreground">
+          {" "}
+          ({valorConUnidad(s.minimo, s.unidad)} – {valorConUnidad(s.maximo, s.unidad)})
+        </span>
+      </span>
+    ) : (
+      <span className="text-muted-foreground">—</span>
+    );
+  const riegos = (semana: string) =>
+    d.actividades.filter(
+      (a) =>
+        a.estado === "ACTIVA" &&
+        a.tipo.toLowerCase() === "riego" &&
+        a.fecha >= semana &&
+        a.fecha <= sumarDias(semana, 6),
+    ).length;
+  return (
+    <>
+      <table className={claseTabla}>
+        <thead className={claseCabecera}>
+          <tr>
+            <th className="px-4 py-2.5">Semana</th>
+            <th className="px-3 py-2.5">Temperatura promedio (mín – máx)</th>
+            <th className="px-3 py-2.5">Humedad del suelo promedio (mín – máx)</th>
+            <th className="px-3 py-2.5">Fuera de rango</th>
+            <th className="px-3 py-2.5">Riegos planificados</th>
+          </tr>
+        </thead>
+        <tbody>
+          {lunes.map((s) => {
+            const t = de(s, "TEMPERATURA");
+            const h = de(s, "HUMEDAD");
+            const fuera = (t?.fuera_rango ?? 0) + (h?.fuera_rango ?? 0);
+            const total = (t?.lecturas ?? 0) + (h?.lecturas ?? 0);
+            return (
+              <tr key={s} className={claseFila}>
+                <td className="px-4 py-2.5 tabular-nums">desde {fechaCorta(s, true)}</td>
+                <td className="px-3 py-2.5">{celda(t)}</td>
+                <td className="px-3 py-2.5">{celda(h)}</td>
+                <td className={cn("px-3 py-2.5 tabular-nums", fuera > 0 && "font-bold text-destructive")}>
+                  {fuera} de {total}
+                </td>
+                <td className="px-3 py-2.5 tabular-nums">{riegos(s)}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+      <p className="px-4 py-2 text-[11px] text-muted-foreground">
+        Lecturas de los sensores que hoy están en el lote. «Fuera de rango» cuenta las lecturas bajo el mínimo o sobre el
+        máximo de su sensor.
+      </p>
+    </>
   );
 }
 
