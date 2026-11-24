@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { agro, EstadoRegistro, Resultado } from "@/services/agronomia";
 import { fechaCorta } from "@/lib/fechas";
+import { FotosTarea } from "./fotos-evidencia";
 import { cn } from "@/lib/utils";
 import {
   Cargando,
@@ -50,15 +51,18 @@ const valorTexto = (v: string | number, campo: string) =>
  * Un resultado devuelto: los datos con su etiqueta, lo que falta y los
  * botones para validarlo, anularlo (con motivo) o devolverlo a revisión.
  * Con `compacta` (dentro del detalle de una actividad) no repite la actividad.
+ * Con `sinFotos` no muestra las fotos de la tarea (ya las muestra su grupo).
  */
 export function TarjetaResultado({
   r,
   onCambio,
   compacta,
+  sinFotos,
 }: {
   r: Resultado;
   onCambio: (r: Resultado, mensaje: string) => void;
   compacta?: boolean;
+  sinFotos?: boolean;
 }) {
   const [anulando, setAnulando] = useState(false);
   const [motivo, setMotivo] = useState("");
@@ -157,6 +161,14 @@ export function TarjetaResultado({
             </span>
           ))}
         </p>
+      )}
+      {!sinFotos && (
+        <FotosTarea
+          evidencia={r.evidencia}
+          onTareaReabierta={() =>
+            onCambio({ ...r, estado_tarea: "EN_PROCESO", fecha_finalizacion: null }, "Foto ocultada: la tarea volvió a «En proceso»")
+          }
+        />
       )}
       {r.faltan.length > 0 && (
         <p className="flex items-start gap-2 rounded-lg bg-warning/10 px-3 py-2 text-xs font-semibold text-foreground">
@@ -295,9 +307,20 @@ export function GrupoResultados({
         )}
       </header>
       {error && <p className="px-1 text-xs font-semibold text-destructive">{error}</p>}
+      <div className="px-1">
+        <FotosTarea
+          evidencia={r.evidencia}
+          onTareaReabierta={() =>
+            onCambio(
+              registros.map((x) => ({ ...x, estado_tarea: "EN_PROCESO" as const, fecha_finalizacion: null })),
+              "Foto ocultada: la tarea volvió a «En proceso»",
+            )
+          }
+        />
+      </div>
       <div className="grid gap-2 lg:grid-cols-2">
         {registros.map((x) => (
-          <TarjetaResultado key={x.id} r={x} compacta onCambio={(n, m) => onCambio([n], m)} />
+          <TarjetaResultado key={x.id} r={x} compacta sinFotos onCambio={(n, m) => onCambio([n], m)} />
         ))}
       </div>
     </section>
