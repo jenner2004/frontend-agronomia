@@ -1,4 +1,4 @@
-import { apiFetch } from "./api";
+import { apiBlob, apiFetch } from "./api";
 
 /** API del módulo de gestión agronómica (backend-agronomia). */
 const api = <T>(ruta: string, metodo = "GET", cuerpo?: unknown) =>
@@ -420,6 +420,37 @@ export interface Resultado {
   insumos: { nombre: string; unidad: string; usado: number }[];
   /** Última validación o anulación (con su motivo), de auditoria. */
   ultima_revision: string | null;
+  /** Fotos de evidencia de la tarea (v13); sin la v13 en la base llegan vacías. */
+  evidencia?: EvidenciaTarea;
+}
+
+/** Ficha de una foto de evidencia (el archivo se pide aparte con la sesión). */
+export interface Foto {
+  id: number;
+  uuid: string;
+  tarea_id: number | null;
+  registro_id: number | null;
+  codigo_planta: string | null;
+  afectacion_evento_id: number | null;
+  usuario_id: number;
+  ancho: number;
+  alto: number;
+  tamano_bytes: number;
+  tomada_en: string | null;
+  subida_en: string;
+  oculta: boolean;
+  motivo_ocultar: string | null;
+  /** Cuenta para el mínimo (visible y no es de un registro anulado). */
+  cuenta: boolean;
+  url: string;
+  url_miniatura: string;
+}
+
+export interface EvidenciaTarea {
+  fotos_minimas: number;
+  fotos_visibles: number;
+  fotos_faltantes: number;
+  fotos: Foto[];
 }
 
 export interface DetalleLote {
@@ -727,6 +758,11 @@ export const agro = {
   /** Valida o anula todos los registros por revisar de una tarea (uno por planta). */
   validarTarea: (tareaId: number, estado: Exclude<EstadoRegistro, "REGISTRADO">, motivo?: string) =>
     api<Resultado[]>(`/tareas/${tareaId}/registros/validacion`, "PATCH", { estado, motivo }),
+
+  /** Archivo de una foto de evidencia como Blob, con la sesión (`ruta` = url o url_miniatura de la ficha). */
+  fotoArchivo: (ruta: string) => apiBlob(ruta),
+  ocultarFoto: (id: number, oculta: boolean, motivo?: string) =>
+    api<Foto>(`/evidencias/${id}/ocultar`, "PATCH", { oculta, motivo }),
 
   recomendaciones: () => api<Recomendacion[]>("/recomendaciones"),
   diasReinspeccion: () => api<DiaReinspeccion[]>("/recomendaciones/reinspeccion"),

@@ -71,3 +71,23 @@ export async function apiFetch<T>(path: string, options: RequestInit = {}): Prom
 
   return data as T;
 }
+
+/** Descarga un archivo protegido (p. ej. una foto de evidencia) con la sesión y lo devuelve como Blob. */
+export async function apiBlob(path: string): Promise<Blob> {
+  if (!tokenSesion) {
+    notificarSesionExpirada();
+    throw new ApiError("No hay sesión activa", 401);
+  }
+  let response: Response;
+  try {
+    response = await fetch(`${API_URL}${path}`, { headers: { Authorization: `Bearer ${tokenSesion}` } });
+  } catch {
+    throw new ApiError("No se pudo conectar con el servidor de gestión agronómica", 0);
+  }
+  if (response.status === 401) {
+    notificarSesionExpirada();
+    throw new ApiError("Tu sesión ha expirado", 401);
+  }
+  if (!response.ok) throw new ApiError("No se pudo cargar el archivo", response.status);
+  return response.blob();
+}
