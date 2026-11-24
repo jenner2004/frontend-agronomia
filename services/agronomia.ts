@@ -276,13 +276,61 @@ export interface Alerta {
     | "STOCK_INSUFICIENTE"
     | "SIN_ASIGNAR"
     | "LOTE_SIN_ACTIVIDAD"
-    | "RECOMENDACION";
+    | "RECOMENDACION"
+    | "SENSOR_FUERA_RANGO";
   nivel: "ALTA" | "MEDIA";
   titulo: string;
   detalle: string;
   referencia_id: number;
   lote_id: number | null;
   fecha: string | null;
+  /** Solo SENSOR_FUERA_RANGO: variable medida y tipo de tarea sugerido (Riego si la humedad está baja). */
+  variable?: VariableAmbiental;
+  tipo_tarea_id?: number | null;
+}
+
+/** Variables de los sensores de Monitoreo ambiental que usa el ERP. */
+export type VariableAmbiental = "TEMPERATURA" | "HUMEDAD";
+export type EstadoLectura = "NORMAL" | "BAJO" | "ALTO" | "SIN_RANGO" | "SIN_DATOS";
+
+/** Sensor de un lote con su última lectura (tablas de Monitoreo ambiental; el ERP solo las lee). */
+export interface SensorLote {
+  id: number;
+  tipo: VariableAmbiental;
+  unidad: string | null;
+  umbral_min: number | null;
+  umbral_max: number | null;
+  dispositivo_id: number;
+  dispositivo: string;
+  lote_id: number;
+  lote: string;
+  valor: number | null;
+  /** ISO con hora de Ecuador (-05:00). */
+  fecha: string | null;
+  horas: number | null;
+  reciente: boolean;
+  estado: EstadoLectura;
+  /** Resumen por día (hora de Ecuador) de los últimos `dias` días. */
+  serie: { dia: string; promedio: number; minimo: number; maximo: number; lecturas: number }[];
+}
+
+export interface CondicionesLote {
+  /** false = las tablas de Monitoreo ambiental no existen o no tienen la forma esperada. */
+  disponible: boolean;
+  dias: number;
+  dias_reciente: number;
+  sensores: SensorLote[];
+}
+
+export interface SemanaAmbiente {
+  semana: string;
+  tipo: VariableAmbiental;
+  unidad: string | null;
+  promedio: number;
+  minimo: number;
+  maximo: number;
+  lecturas: number;
+  fuera_rango: number;
 }
 
 export interface Panel {
@@ -528,6 +576,8 @@ export interface ReporteLote {
   >;
   resumen: Conteo;
   sanidad: Afectaciones;
+  /** Temperatura y humedad del suelo por semana (sensores de Monitoreo ambiental). */
+  ambiente: { disponible: boolean; semanas: SemanaAmbiente[] };
   actividades: {
     id: number;
     titulo: string;
@@ -600,6 +650,7 @@ export const agro = {
 
   lotes: () => api<Lote[]>("/lotes"),
   lote: (id: number) => api<DetalleLote>(`/lotes/${id}`),
+  condicionesLote: (id: number, dias = 7) => api<CondicionesLote>(`/lotes/${id}/condiciones?dias=${dias}`),
   plantas: (id: number) => api<Planta[]>(`/lotes/${id}/plantas`),
   guardarLote: (datos: Record<string, unknown>, id?: number) =>
     api<Lote>(id ? `/lotes/${id}` : "/lotes", id ? "PUT" : "POST", datos),

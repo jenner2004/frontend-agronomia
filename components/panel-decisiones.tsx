@@ -8,10 +8,12 @@ import {
   CheckCircle2,
   ClipboardCheck,
   Clock,
+  Droplets,
   Lightbulb,
   Map as MapIcon,
   PackageX,
   Sprout,
+  Thermometer,
   Trees,
   UserPlus,
 } from "lucide-react";
@@ -65,6 +67,20 @@ function accionAlerta(a: Alerta, permisos: Set<string>) {
         icono: <Lightbulb size={16} />,
         texto: "Ver sugerencia",
         href: calendario ? `${CALENDARIO}?fecha=${hoy()}` : null,
+      };
+    case "SENSOR_FUERA_RANGO":
+      // Humedad del suelo baja: planificar un riego en ese lote, con prioridad alta.
+      if (a.tipo_tarea_id && calendario) {
+        return {
+          icono: <Droplets size={16} />,
+          texto: "Planificar riego",
+          href: `${CALENDARIO}?nueva=1&lote=${a.lote_id}&tipo=${a.tipo_tarea_id}&prioridad=ALTA`,
+        };
+      }
+      return {
+        icono: a.variable === "HUMEDAD" ? <Droplets size={16} /> : <Thermometer size={16} />,
+        texto: "Ver lote",
+        href: permisos.has("AGRO_LOTES") ? `/dashboard/agronomia/lotes?lote=${a.lote_id}` : null,
       };
   }
 }

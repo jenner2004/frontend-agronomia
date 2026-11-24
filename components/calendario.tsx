@@ -182,6 +182,9 @@ export function Calendario() {
             inicial: {
               fecha: fechaUrl ?? hoy(),
               lote_id: params.get("lote") ? Number(params.get("lote")) : undefined,
+              // Desde una alerta del panel (p. ej. «Planificar riego»): tipo y prioridad sugeridos.
+              tipo_tarea_id: params.get("tipo") ? Number(params.get("tipo")) : undefined,
+              prioridad: (["ALTA", "MEDIA", "BAJA"] as const).find((p) => p === params.get("prioridad")),
             },
           }
         : null,

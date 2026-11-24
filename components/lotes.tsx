@@ -8,6 +8,7 @@ import { edadTexto, etapaCultivo, fechaCorta, fechaRelativa, hoy } from "@/lib/f
 import { arbolesDe, colorLote, hectareas, textoRectangulo } from "@/lib/terrenos";
 import { LeyendaMapa, MapaTerreno, TEXTO_ESTADO_PLANTA } from "./mapa-terreno";
 import { ListaAfectaciones, plantasAfectadas } from "./afectaciones";
+import { CondicionesLote } from "./condiciones";
 import { cn } from "@/lib/utils";
 import {
   Cargando,
@@ -513,6 +514,8 @@ export function DetalleDeLote({
               </div>
             ))}
           </div>
+
+          <CondicionesLote loteId={d.lote.id} />
 
           {d.lote.fila_inicio && plantas.datos && plantas.datos.length > 0 && (
             <PlantasDelLote lote={d.lote} plantas={plantas.datos} onCambio={plantas.recargar} />

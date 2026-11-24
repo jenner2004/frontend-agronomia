@@ -1,6 +1,7 @@
 "use client";
 
 import { FormEvent, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import {
   ArrowLeft,
   Archive,
@@ -584,10 +585,26 @@ export function Terrenos() {
   const [retirados, setRetirados] = useState(false);
   const { datos, error, cargando, recargar } = useCarga(() => agro.terrenos(retirados), [retirados]);
   const [abierto, setAbierto] = useState<number | null>(null);
+  // ?lote=<id> (p. ej. desde una alerta de sensores del panel) abre ese lote directamente.
+  const params = useSearchParams();
+  const [loteUrl, setLoteUrl] = useState<number | null>(() => Number(params.get("lote")) || null);
   const [nuevo, setNuevo] = useState(false);
   const [verViejos, setVerViejos] = useState(false);
   const { mostrar, nodo } = useAvisos();
 
+  if (loteUrl) {
+    return (
+      <DetalleDeLote
+        id={loteUrl}
+        onCerrar={() => setLoteUrl(null)}
+        onEditar={(l) => {
+          // Editar se hace en el mapa de su terreno.
+          setLoteUrl(null);
+          if (l.terreno_id) setAbierto(l.terreno_id);
+        }}
+      />
+    );
+  }
   if (abierto) return <VistaTerreno id={abierto} onVolver={() => setAbierto(null)} onCambio={recargar} />;
   if (error) return <ErrorCarga mensaje={error} onReintentar={recargar} />;
   if (cargando && !datos) return <Cargando />;
