@@ -45,7 +45,7 @@ function Formulario({
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // Los tipos con campos acordados con Producción o Sanidad se ubican por su nombre.
-  const nombreFijo = !!tipo?.campos.length;
+  const nombreFijo = !!tipo?.campos.length || tipo?.app_registro === "SANIDAD";
   const appFija = !!tipo?.tareas;
 
   const guardar = async (e: FormEvent) => {
