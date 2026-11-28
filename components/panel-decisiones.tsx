@@ -30,6 +30,9 @@ import {
   hoy,
 } from "@/lib/fechas";
 import { Cargando, ErrorCarga, MarcaPrioridad, PuntoColor, claseBoton, useCarga } from "./ui";
+import { BarraFiltros, parametrosHistorial, resumenFiltros, textoPeriodo, useFiltros } from "./filtros";
+import { GraficosPanel } from "./graficos-panel";
+import { Loader2 } from "lucide-react";
 
 const CALENDARIO = "/dashboard/agronomia/calendario";
 
@@ -138,11 +141,39 @@ function semaforo(l: Panel["lotes"][number]) {
 }
 
 export function PanelDecisiones({ permisos }: { permisos: Set<string> }) {
-  const { datos, error, cargando, recargar } = useCarga(agro.panel);
+  const filtros = useFiltros();
+  const { desde, hasta, estado } = filtros;
+  // Lotes y tipos para la barra de filtros (si no hay permiso, el panel sale sin filtros).
+  const catalogos = useCarga(() => agro.catalogos().catch(() => null));
+  const { datos, error, cargando, recargar } = useCarga(
+    () =>
+      filtros.rangoValido
+        ? agro.panel({
+            desde,
+            hasta,
+            lote_id: estado.loteId || undefined,
+            tipo_tarea_id: estado.tipoId || undefined,
+          })
+        : Promise.reject(new Error("La fecha inicial debe ser anterior a la final")),
+    [desde, hasta, estado.loteId, estado.tipoId],
+  );
+
+  const barra = catalogos.datos && (
+    <div className="flex flex-wrap items-center gap-3">
+      <BarraFiltros filtros={filtros} catalogos={catalogos.datos} />
+      {cargando && datos && <Loader2 size={16} className="animate-spin text-muted-foreground" />}
+    </div>
+  );
 
   if (cargando && !datos) return <Cargando texto="Preparando el panel…" />;
   if (error || !datos)
-    return <ErrorCarga mensaje={error ?? "No se pudo cargar el panel"} onReintentar={recargar} />;
+    return (
+      <div className="space-y-4">
+        {barra}
+        <ErrorCarga mensaje={error ?? "No se pudo cargar el panel"} onReintentar={recargar} />
+      </div>
+    );
+  const periodo = textoPeriodo(datos.filtro.desde, datos.filtro.hasta);
 
   const { indicadores: ind, alertas, agenda, lotes, semana } = datos;
   const cumplimiento = ind.programadas_mes
@@ -153,6 +184,12 @@ export function PanelDecisiones({ permisos }: { permisos: Set<string> }) {
 
   return (
     <div className="space-y-6">
+      {barra}
+      {filtros.activos && catalogos.datos && (
+        <p className="-mt-3 text-xs font-semibold text-muted-foreground">
+          Mostrando: {resumenFiltros(filtros, catalogos.datos, false)}. «Tareas para hoy» y «vencidas» son a la fecha de hoy.
+        </p>
+      )}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
         <Indicador
           titulo="Tareas para hoy"
@@ -173,7 +210,7 @@ export function PanelDecisiones({ permisos }: { permisos: Set<string> }) {
           icono={<AlertTriangle size={18} />}
         />
         <Indicador
-          titulo="Cumplimiento del mes"
+          titulo={`Cumplimiento · ${periodo}`}
           valor={cumplimiento === null ? "—" : `${cumplimiento}%`}
           detalle={`${ind.finalizadas_mes} de ${ind.programadas_mes} tareas terminadas · ${ind.a_tiempo_mes} a tiempo`}
           tono={
@@ -337,6 +374,22 @@ export function PanelDecisiones({ permisos }: { permisos: Set<string> }) {
           </section>
         </div>
       </div>
+
+      {/* Gráficos (HU03): mismas cifras que el reporte de cumplimiento */}
+      <section className="space-y-3">
+        <div className="flex items-center justify-between">
+          <h2 className="font-black text-foreground">Indicadores del periodo</h2>
+          {permisos.has("AGRO_REPORTES") && (
+            <EnlaceShell
+              href={`/dashboard/agronomia/reportes?${parametrosHistorial(filtros)}`}
+              className="flex items-center gap-1 text-xs font-bold text-primary hover:underline"
+            >
+              Ver historial <ArrowRight size={14} />
+            </EnlaceShell>
+          )}
+        </div>
+        <GraficosPanel g={datos.graficos} periodo={periodo} />
+      </section>
 
       {/* Lotes */}
       <section>

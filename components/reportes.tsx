@@ -1,29 +1,35 @@
 "use client";
 
-import { ReactNode, useState } from "react";
+import { Fragment, ReactNode, useEffect, useState } from "react";
 import {
   BookOpenCheck,
+  ChevronDown,
   ClipboardCheck,
   Download,
   GraduationCap,
+  History,
   Lightbulb,
   Map as MapIcon,
   Package,
   Printer,
+  Search,
 } from "lucide-react";
 import {
   agro,
   Conteo,
+  FilaHistorial,
   FiltroReporte,
   ReporteCumplimiento,
   ReporteEstudiantes,
+  ReporteHistorial,
   ReporteInsumos,
   ReporteLote,
   ReporteRecomendaciones,
   SemanaAmbiente,
   Situacion,
 } from "@/services/agronomia";
-import { MESES, edadTexto, etapaCultivo, fechaCorta, hoy, inicioMes, sumarDias, sumarMeses } from "@/lib/fechas";
+import { edadTexto, etapaCultivo, fechaCorta, sumarDias } from "@/lib/fechas";
+import { BarraFiltros, EstadoFiltros, filtrosDeUrl, resumenFiltros, useFiltros } from "./filtros";
 import { ColumnaCsv, descargarCsv } from "@/lib/csv";
 import {
   Cargando,
@@ -42,56 +48,21 @@ import { cn } from "@/lib/utils";
 
 // ------------------------------------------------------------------ filtros
 
-type Pestana = "cumplimiento" | "insumos" | "lote" | "estudiantes" | "recomendaciones";
+type Pestana = "cumplimiento" | "insumos" | "lote" | "historial" | "estudiantes" | "recomendaciones";
 
-const PESTANAS: { id: Pestana; texto: string; icono: ReactNode; usaCurso: boolean }[] = [
-  { id: "cumplimiento", texto: "Cumplimiento", icono: <ClipboardCheck size={15} />, usaCurso: true },
-  { id: "insumos", texto: "Insumos", icono: <Package size={15} />, usaCurso: false },
-  { id: "lote", texto: "Hoja de vida del lote", icono: <MapIcon size={15} />, usaCurso: false },
-  { id: "estudiantes", texto: "Estudiantes", icono: <GraduationCap size={15} />, usaCurso: true },
-  { id: "recomendaciones", texto: "Recomendaciones", icono: <Lightbulb size={15} />, usaCurso: false },
+const PESTANAS: { id: Pestana; texto: string; icono: ReactNode; usaCurso: boolean; usaTipo: boolean }[] = [
+  { id: "cumplimiento", texto: "Cumplimiento", icono: <ClipboardCheck size={15} />, usaCurso: true, usaTipo: true },
+  { id: "historial", texto: "Historial de actividades", icono: <History size={15} />, usaCurso: true, usaTipo: true },
+  { id: "lote", texto: "Hoja de vida del lote", icono: <MapIcon size={15} />, usaCurso: false, usaTipo: true },
+  { id: "insumos", texto: "Insumos", icono: <Package size={15} />, usaCurso: false, usaTipo: false },
+  { id: "estudiantes", texto: "Estudiantes", icono: <GraduationCap size={15} />, usaCurso: true, usaTipo: true },
+  { id: "recomendaciones", texto: "Recomendaciones", icono: <Lightbulb size={15} />, usaCurso: false, usaTipo: false },
 ];
-
-type Periodo = "mes" | "mes_anterior" | "trimestre" | "anio" | "otro";
-
-const PERIODOS: { id: Periodo; texto: string }[] = [
-  { id: "mes", texto: "Este mes" },
-  { id: "mes_anterior", texto: "Mes anterior" },
-  { id: "trimestre", texto: "Últimos 3 meses" },
-  { id: "anio", texto: "Este año" },
-  { id: "otro", texto: "Otro rango" },
-];
-
-const finDeMes = (f: string) => sumarDias(sumarMeses(inicioMes(f), 1), -1);
-
-function rangoDe(periodo: Periodo, propio: { desde: string; hasta: string }) {
-  const h = hoy();
-  switch (periodo) {
-    case "mes":
-      return { desde: inicioMes(h), hasta: finDeMes(h) };
-    case "mes_anterior": {
-      const anterior = sumarMeses(inicioMes(h), -1);
-      return { desde: anterior, hasta: finDeMes(anterior) };
-    }
-    case "trimestre":
-      return { desde: sumarMeses(inicioMes(h), -2), hasta: finDeMes(h) };
-    case "anio":
-      return { desde: `${h.slice(0, 4)}-01-01`, hasta: `${h.slice(0, 4)}-12-31` };
-    default:
-      return propio;
-  }
-}
-
-/** «octubre 2026» si el rango es un mes completo; si no, «1 oct 2026 – 25 oct 2026». */
-const textoPeriodo = (desde: string, hasta: string) =>
-  desde === inicioMes(desde) && hasta === finDeMes(desde)
-    ? `${MESES[Number(desde.slice(5, 7)) - 1]} ${desde.slice(0, 4)}`
-    : `${fechaCorta(desde, true)} – ${fechaCorta(hasta, true)}`;
 
 // ------------------------------------------------------------------ situaciones
 
 /** Situación de una tarea. «Vencida» la calcula el sistema; la prioridad la elige el docente. */
-const SITUACIONES: { clave: keyof Conteo; situacion: Situacion; texto: string; barra: string; insignia: string }[] = [
+export const SITUACIONES: { clave: keyof Conteo; situacion: Situacion; texto: string; barra: string; insignia: string }[] = [
   { clave: "a_tiempo", situacion: "A_TIEMPO", texto: "A tiempo", barra: "bg-primary", insignia: "bg-success/20 text-primary" },
   { clave: "con_atraso", situacion: "CON_ATRASO", texto: "Con atraso", barra: "bg-warning", insignia: "bg-warning/15 text-warning-foreground dark:text-warning" },
   { clave: "sin_fecha", situacion: "SIN_FECHA", texto: "Terminada (sin fecha)", barra: "bg-primary/40", insignia: "bg-muted text-foreground" },
@@ -101,7 +72,7 @@ const SITUACIONES: { clave: keyof Conteo; situacion: Situacion; texto: string; b
 ];
 const SITUACION = Object.fromEntries(SITUACIONES.map((s) => [s.situacion, s]));
 
-function InsigniaSituacion({ situacion }: { situacion: Situacion }) {
+export function InsigniaSituacion({ situacion }: { situacion: Situacion }) {
   const s = SITUACION[situacion];
   return <span className={`rounded-md px-2 py-0.5 text-[11px] font-bold ${s.insignia}`}>{s.texto}</span>;
 }
@@ -147,7 +118,7 @@ function Porcentaje({ valor }: { valor: number | null }) {
 }
 
 /** Barra apilada con la proporción de cada situación. */
-function BarraSituaciones({ c }: { c: Conteo }) {
+export function BarraSituaciones({ c }: { c: Conteo }) {
   if (!c.total) return null;
   const partes = SITUACIONES.filter((s) => (c[s.clave] as number) > 0);
   return (
@@ -784,11 +755,154 @@ const csvRecomendaciones = (d: ReporteRecomendaciones) => {
 
 // ------------------------------------------------------------------ pantalla
 
+// ------------------------------------------------------------------ historial (HU02)
+
+const ESTADO_REGISTRO: Record<string, { texto: string; clase: string }> = {
+  REGISTRADO: { texto: "Por revisar", clase: "bg-warning/15 text-warning-foreground dark:text-warning" },
+  VALIDADO: { texto: "Validado", clase: "bg-success/20 text-primary" },
+  ANULADO: { texto: "Anulado", clase: "bg-muted text-muted-foreground line-through" },
+};
+
+/** Resumen del registro de una tarea: «3 plantas · 2 validados, 1 por revisar». */
+function resumenRegistros(r: FilaHistorial["registros"]) {
+  if (!r.length) return "Sin registro";
+  const n = (e: string) => r.filter((x) => x.estado === e).length;
+  const partes = [
+    n("VALIDADO") && `${n("VALIDADO")} validado${n("VALIDADO") > 1 ? "s" : ""}`,
+    n("REGISTRADO") && `${n("REGISTRADO")} por revisar`,
+    n("ANULADO") && `${n("ANULADO")} anulado${n("ANULADO") > 1 ? "s" : ""}`,
+  ].filter(Boolean);
+  const plantas = r.filter((x) => x.planta).length;
+  return `${plantas ? `${plantas} planta${plantas > 1 ? "s" : ""}` : "Todo el lote"} · ${partes.join(", ")}`;
+}
+
+function VistaHistorial({ d }: { d: ReporteHistorial }) {
+  const [abierta, setAbierta] = useState<number | null>(null);
+  if (!d.filas.length)
+    return (
+      <Vacio
+        icono={<History size={22} />}
+        titulo="Sin actividades"
+        texto="No hay tareas con estos filtros. Prueba con otro periodo, lote o tipo."
+      />
+    );
+  return (
+    <Seccion titulo={`${d.filas.length}${d.limitado ? "+" : ""} tareas`}>
+      {d.limitado && (
+        <p className="border-b border-border bg-warning/10 px-4 py-2 text-xs text-foreground">
+          Se muestran las 500 más recientes. Acota el periodo o el lote para ver el resto.
+        </p>
+      )}
+      <div className="custom-scrollbar overflow-x-auto">
+        <table className={claseTabla}>
+          <thead className={claseCabecera}>
+            <tr>
+              <th className="px-4 py-2">Fecha</th>
+              <th className="px-4 py-2">Actividad</th>
+              <th className="px-4 py-2">Lote</th>
+              <th className="px-4 py-2">Responsable</th>
+              <th className="px-4 py-2">Situación</th>
+              <th className="px-4 py-2">Registro asociado</th>
+            </tr>
+          </thead>
+          <tbody>
+            {d.filas.map((f) => (
+              <Fragment key={f.tarea_id}>
+                <tr className={claseFila}>
+                  <td className="px-4 py-2 whitespace-nowrap tabular-nums">{fechaCorta(f.fecha, true)}</td>
+                  <td className="px-4 py-2">
+                    <p className="flex items-center gap-1.5 font-semibold text-foreground">
+                      <PuntoColor color={f.color} />
+                      <MarcaPrioridad prioridad={f.prioridad} />
+                      {f.actividad}
+                    </p>
+                    <p className="text-[11px] text-muted-foreground">
+                      {f.tipo}
+                      {f.app_registro === "SANIDAD" ? " · app de Sanidad" : ""}
+                    </p>
+                  </td>
+                  <td className="px-4 py-2">{f.lote}</td>
+                  <td className="px-4 py-2">{f.responsable}</td>
+                  <td className="px-4 py-2">
+                    <InsigniaSituacion situacion={f.situacion} />
+                    {f.finalizada && (
+                      <p className="mt-0.5 text-[11px] text-muted-foreground">Terminó {fechaCorta(f.finalizada)}</p>
+                    )}
+                  </td>
+                  <td className="px-4 py-2">
+                    {f.registros.length ? (
+                      <button
+                        type="button"
+                        onClick={() => setAbierta(abierta === f.tarea_id ? null : f.tarea_id)}
+                        className="flex items-center gap-1 text-left text-xs font-semibold text-primary hover:underline print:no-underline"
+                        aria-expanded={abierta === f.tarea_id}
+                      >
+                        <ChevronDown
+                          size={14}
+                          className={cn("shrink-0 transition-transform print:hidden", abierta === f.tarea_id && "rotate-180")}
+                        />
+                        {resumenRegistros(f.registros)}
+                      </button>
+                    ) : (
+                      <span className="text-xs text-muted-foreground">Sin registro</span>
+                    )}
+                  </td>
+                </tr>
+                {abierta === f.tarea_id && (
+                  <tr className="border-b border-border/70 bg-muted/30">
+                    <td colSpan={6} className="px-4 py-3">
+                      <ul className="space-y-1.5">
+                        {f.registros.map((r) => (
+                          <li key={r.id} className="flex flex-wrap items-center gap-2 text-xs">
+                            <span className={`rounded-md px-2 py-0.5 font-bold ${ESTADO_REGISTRO[r.estado].clase}`}>
+                              {ESTADO_REGISTRO[r.estado].texto}
+                            </span>
+                            <b className="text-foreground">{r.planta ?? "Todo el lote"}</b>
+                            {r.fecha && <span className="text-muted-foreground">{fechaCorta(r.fecha, true)}</span>}
+                            {r.descripcion && <span className="text-foreground">{r.descripcion}</span>}
+                            {r.motivo_anulacion && (
+                              <span className="text-destructive">Motivo: {r.motivo_anulacion}</span>
+                            )}
+                          </li>
+                        ))}
+                      </ul>
+                      <p className="mt-2 text-[11px] text-muted-foreground">
+                        Para validar o anular, entra a Resultados.
+                      </p>
+                    </td>
+                  </tr>
+                )}
+              </Fragment>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </Seccion>
+  );
+}
+
+const csvHistorial = (d: ReporteHistorial) => ({
+  columnas: [
+    { titulo: "Fecha", valor: (f) => f.fecha },
+    { titulo: "Actividad", valor: (f) => f.actividad },
+    { titulo: "Tipo", valor: (f) => f.tipo },
+    { titulo: "Lote", valor: (f) => f.lote },
+    { titulo: "Responsable", valor: (f) => f.responsable },
+    { titulo: "Situación", valor: (f) => SITUACION[f.situacion].texto },
+    { titulo: "Terminada", valor: (f) => f.finalizada ?? "" },
+    { titulo: "Registro asociado", valor: (f) => resumenRegistros(f.registros) },
+    { titulo: "Observación", valor: (f) => f.observacion ?? "" },
+  ] as ColumnaCsv<FilaHistorial>[],
+  filas: d.filas,
+});
+
+// ------------------------------------------------------------------ página
+
 /** Carga y muestra la pestaña elegida con los filtros actuales. */
 function Contenido({ pestana, filtro, nombreArchivo }: { pestana: Pestana; filtro: FiltroReporte; nombreArchivo: string }) {
   const { datos, error, cargando, recargar } = useCarga(
     () => agro.reportes[pestana](filtro) as Promise<unknown>,
-    [pestana, filtro.desde, filtro.hasta, filtro.lote_id, filtro.curso_id],
+    [pestana, filtro.desde, filtro.hasta, filtro.lote_id, filtro.curso_id, filtro.tipo_tarea_id, filtro.busqueda],
   );
   if (error) return <ErrorCarga mensaje={error} onReintentar={recargar} />;
   if (!datos || cargando) return <Cargando texto="Calculando el reporte…" />;
@@ -801,9 +915,11 @@ function Contenido({ pestana, filtro, nombreArchivo }: { pestana: Pestana; filtr
           ? csvInsumos(datos as ReporteInsumos)
           : pestana === "lote"
             ? csvLote(datos as ReporteLote)
-            : pestana === "estudiantes"
-              ? csvEstudiantes(datos as ReporteEstudiantes)
-              : csvRecomendaciones(datos as ReporteRecomendaciones);
+            : pestana === "historial"
+              ? csvHistorial(datos as ReporteHistorial)
+              : pestana === "estudiantes"
+                ? csvEstudiantes(datos as ReporteEstudiantes)
+                : csvRecomendaciones(datos as ReporteRecomendaciones);
     descargarCsv(nombreArchivo, x.columnas as ColumnaCsv<unknown>[], x.filas as unknown[]);
   };
 
@@ -820,36 +936,50 @@ function Contenido({ pestana, filtro, nombreArchivo }: { pestana: Pestana; filtr
       {pestana === "cumplimiento" && <VistaCumplimiento d={datos as ReporteCumplimiento} />}
       {pestana === "insumos" && <VistaInsumos d={datos as ReporteInsumos} />}
       {pestana === "lote" && <VistaLote d={datos as ReporteLote} />}
+      {pestana === "historial" && <VistaHistorial d={datos as ReporteHistorial} />}
       {pestana === "estudiantes" && <VistaEstudiantes d={datos as ReporteEstudiantes} />}
       {pestana === "recomendaciones" && <VistaRecomendaciones d={datos as ReporteRecomendaciones} />}
     </div>
   );
 }
 
+/** Pestaña y filtros iniciales desde la URL (?reporte=historial&periodo=…&lote=3&tipo=…&q=…). */
+function inicialDeUrl(): { pestana: Pestana; filtros: Partial<EstadoFiltros>; q: string } {
+  if (typeof window === "undefined") return { pestana: "cumplimiento", filtros: {}, q: "" };
+  const p = new URLSearchParams(window.location.search);
+  const pestana = PESTANAS.find((x) => x.id === p.get("reporte"))?.id ?? "cumplimiento";
+  return { pestana, filtros: filtrosDeUrl(p), q: (p.get("q") ?? "").slice(0, 100) };
+}
+
 export function Reportes() {
   const catalogos = useCarga(agro.catalogos);
-  const [pestana, setPestana] = useState<Pestana>("cumplimiento");
-  const [periodo, setPeriodo] = useState<Periodo>("mes");
-  const [propio, setPropio] = useState(() => ({ desde: inicioMes(hoy()), hasta: hoy() }));
-  const [loteId, setLoteId] = useState<number | "">("");
-  const [cursoId, setCursoId] = useState<number | "">("");
+  const [inicial] = useState(inicialDeUrl);
+  const [pestana, setPestana] = useState<Pestana>(inicial.pestana);
+  const filtros = useFiltros(inicial.filtros);
+  const [texto, setTexto] = useState(inicial.q);
+  const busqueda = useDebounce(texto.trim(), 400);
 
   if (catalogos.error) return <ErrorCarga mensaje={catalogos.error} onReintentar={catalogos.recargar} />;
   if (!catalogos.datos) return <Cargando />;
   const cat = catalogos.datos;
 
   const actual = PESTANAS.find((p) => p.id === pestana)!;
-  const { desde, hasta } = rangoDe(periodo, propio);
-  const rangoValido = desde && hasta && desde <= hasta;
+  const { desde, hasta, estado } = filtros;
   const filtro: FiltroReporte = {
     desde,
     hasta,
-    lote_id: loteId || undefined,
-    curso_id: actual.usaCurso ? cursoId || undefined : undefined,
+    lote_id: estado.loteId || undefined,
+    curso_id: actual.usaCurso ? estado.cursoId || undefined : undefined,
+    tipo_tarea_id: actual.usaTipo ? estado.tipoId || undefined : undefined,
+    busqueda: pestana === "historial" && busqueda.length >= 2 ? busqueda : undefined,
   };
-  const lote = cat.lotes.find((l) => l.id === loteId);
-  const curso = cat.cursos.find((c) => c.id === filtro.curso_id);
-  const subtitulo = [textoPeriodo(desde, hasta), lote?.nombre_lote, curso?.nombre].filter(Boolean).join(" · ");
+  const lote = cat.lotes.find((l) => l.id === estado.loteId);
+  const subtitulo = [
+    resumenFiltros(filtros, { ...cat, tipos: actual.usaTipo ? cat.tipos : [] }, actual.usaCurso),
+    filtro.busqueda && `«${filtro.busqueda}»`,
+  ]
+    .filter(Boolean)
+    .join(" · ");
   const nombreArchivo = `reporte-${pestana}-${desde}-a-${hasta}${lote ? `-${lote.codigo_lote}` : ""}`;
 
   return (
@@ -873,69 +1003,30 @@ export function Reportes() {
         ))}
       </div>
 
-      {/* Filtros */}
-      <div className="flex flex-wrap items-end gap-2 print:hidden">
-        <select
-          className={cn(claseControl, "h-9 w-auto")}
-          value={periodo}
-          onChange={(e) => setPeriodo(e.target.value as Periodo)}
-          aria-label="Periodo"
-        >
-          {PERIODOS.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.texto}
-            </option>
-          ))}
-        </select>
-        {periodo === "otro" && (
-          <>
+      {/* Filtros (los mismos del panel de inicio) */}
+      <BarraFiltros
+        filtros={filtros}
+        catalogos={cat}
+        conTipo={actual.usaTipo}
+        conCurso={actual.usaCurso}
+        loteObligatorio={pestana === "lote"}
+        textoCurso={pestana === "estudiantes" ? "Todos mis cursos" : "Todos los cursos"}
+      >
+        {pestana === "historial" && (
+          <div className="relative">
+            <Search size={14} className="pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 text-muted-foreground" />
             <input
-              type="date"
-              className={cn(claseControl, "h-9 w-auto")}
-              value={propio.desde}
-              max={propio.hasta}
-              onChange={(e) => setPropio({ ...propio, desde: e.target.value })}
-              aria-label="Desde"
+              type="search"
+              className={cn(claseControl, "h-9 w-56 pl-8")}
+              placeholder="Buscar estudiante, planta…"
+              value={texto}
+              onChange={(e) => setTexto(e.target.value)}
+              aria-label="Buscar en el historial"
+              maxLength={100}
             />
-            <input
-              type="date"
-              className={cn(claseControl, "h-9 w-auto")}
-              value={propio.hasta}
-              min={propio.desde}
-              onChange={(e) => setPropio({ ...propio, hasta: e.target.value })}
-              aria-label="Hasta"
-            />
-          </>
+          </div>
         )}
-        <select
-          className={cn(claseControl, "h-9 w-auto")}
-          value={loteId}
-          onChange={(e) => setLoteId(e.target.value ? Number(e.target.value) : "")}
-          aria-label="Lote"
-        >
-          <option value="">{pestana === "lote" ? "Elige un lote…" : "Todos los lotes"}</option>
-          {cat.lotes.map((l) => (
-            <option key={l.id} value={l.id}>
-              {l.nombre_lote}
-            </option>
-          ))}
-        </select>
-        {actual.usaCurso && (
-          <select
-            className={cn(claseControl, "h-9 w-auto")}
-            value={cursoId}
-            onChange={(e) => setCursoId(e.target.value ? Number(e.target.value) : "")}
-            aria-label="Curso"
-          >
-            <option value="">{pestana === "estudiantes" ? "Todos mis cursos" : "Todos los cursos"}</option>
-            {cat.cursos.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.nombre} · {c.periodo}
-              </option>
-            ))}
-          </select>
-        )}
-      </div>
+      </BarraFiltros>
 
       {/* Encabezado que solo sale al imprimir */}
       <div className="hidden print:block">
@@ -945,9 +1036,9 @@ export function Reportes() {
       </div>
       <p className="text-sm font-semibold text-muted-foreground print:hidden">{subtitulo}</p>
 
-      {!rangoValido ? (
+      {!filtros.rangoValido ? (
         <Vacio icono={<BookOpenCheck size={22} />} titulo="Rango de fechas inválido" texto="La fecha inicial debe ser anterior a la final." />
-      ) : pestana === "lote" && !loteId ? (
+      ) : pestana === "lote" && !estado.loteId ? (
         <Vacio
           icono={<MapIcon size={22} />}
           titulo="Elige un lote"
@@ -958,4 +1049,14 @@ export function Reportes() {
       )}
     </div>
   );
+}
+
+/** Valor que solo cambia cuando dejan de escribir (para no consultar en cada tecla). */
+function useDebounce<T>(valor: T, ms: number) {
+  const [v, setV] = useState(valor);
+  useEffect(() => {
+    const t = setTimeout(() => setV(valor), ms);
+    return () => clearTimeout(t);
+  }, [valor, ms]);
+  return v;
 }

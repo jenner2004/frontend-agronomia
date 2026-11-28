@@ -371,6 +371,24 @@ export interface Panel {
     proximas: number;
   }[];
   semana: { fecha: string; actividades: number }[];
+  /** Filtros con que se calculó (el periodo por omisión es el mes en curso). */
+  filtro: { desde: string; hasta: string; lote_id: number | null; tipo_tarea_id: number | null };
+  /** Datos de los gráficos (las mismas cifras que el reporte de cumplimiento). */
+  graficos: {
+    resumen: Conteo & { actividades_sin_asignar: number | null };
+    por_tipo: (Conteo & { tipo: string; color: string | null })[];
+    por_lote: (Conteo & { lote_id: number; lote: string })[];
+    /** Por semana: tareas que vencían esa semana, terminadas y a tiempo. */
+    tendencia: { semana: string; programadas: number; terminadas: number; a_tiempo: number }[];
+    registros: { por_revisar: number; validados: number; anulados: number };
+  };
+}
+
+export interface FiltroPanel {
+  desde?: string;
+  hasta?: string;
+  lote_id?: number;
+  tipo_tarea_id?: number;
 }
 
 export interface MiTarea {
@@ -506,6 +524,70 @@ export interface FiltroReporte {
   hasta: string;
   lote_id?: number;
   curso_id?: number;
+  tipo_tarea_id?: number;
+  /** Solo el historial: texto en título, lote, tipo, estudiante, planta u observación. */
+  busqueda?: string;
+}
+
+/** Una fila del historial de actividades (una tarea de un estudiante). */
+export interface FilaHistorial {
+  tarea_id: number;
+  planificacion_id: number | null;
+  actividad: string;
+  tipo: string;
+  color: string | null;
+  app_registro: "PRODUCCION" | "SANIDAD";
+  lote_id: number;
+  lote: string;
+  fecha_inicio: string;
+  fecha: string;
+  finalizada: string | null;
+  estado: string;
+  situacion: Situacion;
+  prioridad: Prioridad;
+  estudiante_id: number;
+  responsable: string;
+  observacion: string | null;
+  registros: {
+    id: number;
+    planta: string | null;
+    estado: "REGISTRADO" | "VALIDADO" | "ANULADO";
+    fecha: string | null;
+    descripcion: string | null;
+    motivo_anulacion: string | null;
+  }[];
+}
+
+export interface ReporteHistorial {
+  /** true si hay más de 500 filas (solo se devuelven las 500 más recientes). */
+  limitado: boolean;
+  filas: FilaHistorial[];
+}
+
+/** Tipo de actividad tal como se configura (activos e inactivos). */
+export interface TipoConfig {
+  id: number;
+  nombre: string;
+  descripcion: string | null;
+  color: string | null;
+  consume_insumos: boolean;
+  app_registro: "PRODUCCION" | "SANIDAD";
+  fotos_minimas: number;
+  estado: "ACTIVO" | "INACTIVO";
+  campos: { campo: string; etiqueta: string; unidad: string | null; obligatorio: boolean }[];
+  actividades: number;
+  tareas: number;
+  recomendaciones: number;
+}
+
+export interface ResultadoBusqueda {
+  terrenos: { id: number; codigo: string; nombre: string; estado: string }[];
+  lotes: { id: number; codigo_lote: string; nombre_lote: string; etapa: Etapa; estado: string }[];
+  plantas: { id: number; codigo_planta: string; estado_planta: string; lote_id: number; lote: string }[];
+  actividades: { id: number; titulo: string; fecha: string; estado: string; tipo: string; color: string | null; lote: string }[];
+  insumos: { id: number; nombre: string; categoria: string; unidad: string; stock_actual: number; estado: string }[];
+  cursos: { id: number; nombre: string; periodo: string; paralelo: string | null }[];
+  estudiantes: { id: number; nombre: string; correo: string }[];
 }
 
 export interface ReporteCumplimiento {
@@ -548,6 +630,8 @@ export interface EventoAfectacion {
   observacion: string | null;
   estado: string;
   registrado_por: string | null;
+  /** Fotos de evidencia del evento (v13; vacío si no hay). */
+  fotos?: Foto[];
 }
 
 /** Afectación que registró Sanidad (bitácora fito_afectaciones de Abad; el ERP solo la lee). */
@@ -576,6 +660,8 @@ export interface Afectacion {
   activa: boolean;
   registrado_por: string | null;
   eventos: EventoAfectacion[];
+  /** Fotos de la detección (v13; vacío si no hay). */
+  fotos?: Foto[];
 }
 
 export interface DiaReinspeccion {
@@ -660,14 +746,27 @@ const consulta = (f: FiltroReporte) => {
   const params = new URLSearchParams({ desde: f.desde, hasta: f.hasta });
   if (f.lote_id) params.set("lote_id", String(f.lote_id));
   if (f.curso_id) params.set("curso_id", String(f.curso_id));
+  if (f.tipo_tarea_id) params.set("tipo_tarea_id", String(f.tipo_tarea_id));
+  if (f.busqueda) params.set("busqueda", f.busqueda);
   return params.toString();
+};
+
+const consultaPanel = (f: FiltroPanel) => {
+  const params = new URLSearchParams();
+  for (const [k, v] of Object.entries(f)) if (v !== undefined && v !== "") params.set(k, String(v));
+  const q = params.toString();
+  return q ? `?${q}` : "";
 };
 
 // ---------------------------------------------------------------- llamadas
 
 export const agro = {
   perfil: () => apiFetch<PerfilSesion>("/auth/me"),
-  panel: () => api<Panel>("/panel"),
+  panel: (f: FiltroPanel = {}) => api<Panel>(`/panel${consultaPanel(f)}`),
+  buscar: (q: string) => api<ResultadoBusqueda>(`/buscar?${new URLSearchParams({ q })}`),
+  tiposConfig: () => api<TipoConfig[]>("/configuracion/tipos-tarea"),
+  guardarTipo: (datos: Record<string, unknown>, id?: number) =>
+    api<{ id: number }>(id ? `/configuracion/tipos-tarea/${id}` : "/configuracion/tipos-tarea", id ? "PUT" : "POST", datos),
   catalogos: () => api<Catalogos>("/catalogos"),
   estudiantes: (filtro: { busqueda?: string; carrera_id?: number; curso_id?: number }) => {
     const params = new URLSearchParams();
@@ -740,6 +839,7 @@ export const agro = {
     lote: (f: FiltroReporte) => api<ReporteLote>(`/reportes/lote?${consulta(f)}`),
     estudiantes: (f: FiltroReporte) => api<ReporteEstudiantes>(`/reportes/estudiantes?${consulta(f)}`),
     recomendaciones: (f: FiltroReporte) => api<ReporteRecomendaciones>(`/reportes/recomendaciones?${consulta(f)}`),
+    historial: (f: FiltroReporte) => api<ReporteHistorial>(`/reportes/historial?${consulta(f)}`),
   },
 
   resultados: (filtro: { estado?: EstadoRegistro; planificacion_id?: number; lote_id?: number } = {}) => {

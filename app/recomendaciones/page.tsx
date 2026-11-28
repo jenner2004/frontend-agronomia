@@ -1,5 +1,6 @@
 import { Lightbulb } from "lucide-react";
 import { DiasReinspeccion, Recomendaciones } from "@/components/recomendaciones";
+import { TiposActividad } from "@/components/tipos-actividad";
 import { Encabezado, RequierePermiso } from "@/components/ui";
 
 export default function RecomendacionesPage() {
@@ -8,10 +9,11 @@ export default function RecomendacionesPage() {
       <div className="space-y-6">
         <Encabezado
           icono={<Lightbulb size={24} />}
-          titulo="Recomendaciones del calendario"
-          descripcion="Reglas por edad de la plantación y mes del año que generan las sugerencias del calendario."
+          titulo="Recomendaciones y configuración"
+          descripcion="Reglas que generan las sugerencias del calendario, tipos de actividad y días de reinspección."
         />
         <Recomendaciones />
+        <TiposActividad />
         <DiasReinspeccion />
       </div>
     </RequierePermiso>
