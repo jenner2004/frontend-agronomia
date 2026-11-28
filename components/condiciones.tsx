@@ -1,14 +1,26 @@
 "use client";
 
-import { Droplets, Thermometer, WifiOff } from "lucide-react";
+import { Droplets, FlaskConical, Sun, Thermometer, WifiOff } from "lucide-react";
 import { agro, EstadoLectura, SensorLote, VariableAmbiental } from "@/services/agronomia";
 import { DIAS_CORTOS, diaSemana, hoy, sumarDias } from "@/lib/fechas";
 import { cn } from "@/lib/utils";
 import { Cargando, useCarga } from "./ui";
 
-const NOMBRE: Record<VariableAmbiental, string> = { TEMPERATURA: "Temperatura", HUMEDAD: "Humedad del suelo" };
+export const NOMBRE: Record<VariableAmbiental, string> = {
+  TEMPERATURA: "Temperatura",
+  HUMEDAD: "Humedad del suelo",
+  PH: "pH del suelo",
+  LUMINOSIDAD: "Luminosidad",
+};
 
-const TEXTO_ESTADO: Record<EstadoLectura, string> = {
+export const ICONO_VARIABLE: Record<VariableAmbiental, typeof Thermometer> = {
+  TEMPERATURA: Thermometer,
+  HUMEDAD: Droplets,
+  PH: FlaskConical,
+  LUMINOSIDAD: Sun,
+};
+
+export const TEXTO_ESTADO: Record<EstadoLectura, string> = {
   NORMAL: "En rango",
   BAJO: "Bajo el mínimo",
   ALTO: "Sobre el máximo",
@@ -16,7 +28,7 @@ const TEXTO_ESTADO: Record<EstadoLectura, string> = {
   SIN_DATOS: "Sin lecturas",
 };
 
-const ESTILO_ESTADO: Record<EstadoLectura, string> = {
+export const ESTILO_ESTADO: Record<EstadoLectura, string> = {
   NORMAL: "bg-success/15 text-success",
   BAJO: "bg-destructive/15 text-destructive",
   ALTO: "bg-destructive/15 text-destructive",
@@ -75,7 +87,7 @@ function GraficoDias({ sensor, dias }: { sensor: SensorLote; dias: number }) {
       viewBox={`0 0 ${W} ${H}`}
       className="h-auto w-full"
       role="img"
-      aria-label={`${NOMBRE[sensor.tipo]}: promedio, mínimo y máximo de cada día de los últimos ${dias} días`}
+      aria-label={`${NOMBRE[sensor.tipo] ?? sensor.tipo}: promedio, mínimo y máximo de cada día de los últimos ${dias} días`}
     >
       {/* Rango aceptable del sensor */}
       {(yMin !== null || yMax !== null) && (
@@ -115,9 +127,11 @@ function GraficoDias({ sensor, dias }: { sensor: SensorLote; dias: number }) {
             (sensor.umbral_max !== null && d.maximo > sensor.umbral_max));
         return (
           <g key={f}>
-            <text x={x(i)} y={H - 6} textAnchor="middle" className="fill-muted-foreground text-[8px]">
-              {f === hoy() ? "hoy" : DIAS_CORTOS[diaSemana(f)]}
-            </text>
+            {(dias <= 10 || i % Math.ceil(dias / 7) === 0 || i === dias - 1) && (
+              <text x={x(i)} y={H - 6} textAnchor="middle" className="fill-muted-foreground text-[8px]">
+                {f === hoy() ? "hoy" : dias <= 10 ? DIAS_CORTOS[diaSemana(f)] : `${Number(f.slice(8))}/${Number(f.slice(5, 7))}`}
+              </text>
+            )}
             {d && (
               <>
                 <title>
@@ -142,8 +156,8 @@ function GraficoDias({ sensor, dias }: { sensor: SensorLote; dias: number }) {
   );
 }
 
-function TarjetaSensor({ sensor, dias, reciente }: { sensor: SensorLote; dias: number; reciente: number }) {
-  const Icono = sensor.tipo === "HUMEDAD" ? Droplets : Thermometer;
+export function TarjetaSensor({ sensor, dias, reciente }: { sensor: SensorLote; dias: number; reciente: number }) {
+  const Icono = ICONO_VARIABLE[sensor.tipo] ?? Thermometer;
   const rango =
     sensor.umbral_min !== null && sensor.umbral_max !== null
       ? `Rango ${valorConUnidad(sensor.umbral_min, sensor.unidad)} – ${valorConUnidad(sensor.umbral_max, sensor.unidad)}`
@@ -153,7 +167,7 @@ function TarjetaSensor({ sensor, dias, reciente }: { sensor: SensorLote; dias: n
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <p className="flex items-center gap-1.5 text-[11px] font-bold text-muted-foreground">
-            <Icono size={13} /> {NOMBRE[sensor.tipo]}
+            <Icono size={13} /> {NOMBRE[sensor.tipo] ?? sensor.tipo}
           </p>
           <p className="mt-1 text-2xl font-black text-foreground tabular-nums">
             {sensor.valor !== null ? valorConUnidad(sensor.valor, sensor.unidad) : "—"}

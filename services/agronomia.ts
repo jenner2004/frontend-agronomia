@@ -289,8 +289,8 @@ export interface Alerta {
   tipo_tarea_id?: number | null;
 }
 
-/** Variables de los sensores de Monitoreo ambiental que usa el ERP. */
-export type VariableAmbiental = "TEMPERATURA" | "HUMEDAD";
+/** Variables de los sensores de Monitoreo ambiental (lote y alertas: solo temperatura y humedad). */
+export type VariableAmbiental = "TEMPERATURA" | "HUMEDAD" | "PH" | "LUMINOSIDAD";
 export type EstadoLectura = "NORMAL" | "BAJO" | "ALTO" | "SIN_RANGO" | "SIN_DATOS";
 
 /** Sensor de un lote con su última lectura (tablas de Monitoreo ambiental; el ERP solo las lee). */
@@ -320,6 +320,29 @@ export interface CondicionesLote {
   dias: number;
   dias_reciente: number;
   sensores: SensorLote[];
+}
+
+/** Una lectura de un sensor (pantalla de sensores). */
+export interface LecturaSensor {
+  id: number;
+  sensor_id: number;
+  tipo: VariableAmbiental;
+  unidad: string | null;
+  valor: number;
+  /** ISO con hora de Ecuador (-05:00). */
+  fecha: string;
+  umbral_min: number | null;
+  umbral_max: number | null;
+  dispositivo: string;
+  lote: string;
+  estado: EstadoLectura;
+}
+
+export interface DatosSensores extends CondicionesLote {
+  /** Dispositivos apagados (no se muestran). */
+  dispositivos_inactivos: number;
+  /** Las 200 lecturas más recientes del periodo. */
+  lecturas: LecturaSensor[];
 }
 
 export interface SemanaAmbiente {
@@ -780,6 +803,8 @@ export const agro = {
 
   lotes: () => api<Lote[]>("/lotes"),
   lote: (id: number) => api<DetalleLote>(`/lotes/${id}`),
+  sensores: (dias: number, loteId?: number) =>
+    api<DatosSensores>(`/sensores?dias=${dias}${loteId ? `&lote_id=${loteId}` : ""}`),
   condicionesLote: (id: number, dias = 7) => api<CondicionesLote>(`/lotes/${id}/condiciones?dias=${dias}`),
   plantas: (id: number) => api<Planta[]>(`/lotes/${id}/plantas`),
   guardarLote: (datos: Record<string, unknown>, id?: number) =>
