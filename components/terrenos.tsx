@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import {
   ArrowLeft,
@@ -31,13 +31,14 @@ import {
   mensajeError,
   useAvisos,
   useCarga,
+  plural,
 } from "./ui";
 import { cn } from "@/lib/utils";
 
 const medidaTexto = (t: Pick<Terreno, "columnas" | "filas" | "distancia_plantas_m" | "distancia_filas_m">) => {
   const largo = t.columnas * t.distancia_plantas_m,
     ancho = t.filas * t.distancia_filas_m;
-  return `${t.columnas} × ${t.filas} árboles · ${t.distancia_plantas_m}×${t.distancia_filas_m} m · ${largo} × ${ancho} m · ${hectareas(t.columnas * t.filas, t.distancia_plantas_m, t.distancia_filas_m)} ha`;
+  return `${t.filas} filas × ${t.columnas} columnas ·${t.distancia_plantas_m}×${t.distancia_filas_m} m · ${largo} × ${ancho} m · ${hectareas(t.columnas * t.filas, t.distancia_plantas_m, t.distancia_filas_m)} ha`;
 };
 
 // ------------------------------------------------------------------ formularios
@@ -62,9 +63,26 @@ function FormularioTerreno({
     observacion: terreno?.observacion ?? "",
   });
   const [error, setError] = useState<string | null>(null);
+  const [errorCodigo, setErrorCodigo] = useState<string | null>(null);
   const [guardando, setGuardando] = useState(false);
-  const cambiar = (c: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
+  // Con lotes, el código ya está en los de sus lotes y plantas (T001-L1-F02C03): no se cambia.
+  const codigoFijo = !!terreno && terreno.lotes_activos > 0;
+  // Terreno nuevo: se propone el siguiente código libre (se puede cambiar).
+  useEffect(() => {
+    if (terreno) return;
+    let vivo = true;
+    agro
+      .siguienteCodigoTerreno()
+      .then(({ codigo }) => vivo && setF((x) => (x.codigo ? x : { ...x, codigo })))
+      .catch(() => {}); // sin propuesta: el backend lo asigna si se deja vacío
+    return () => {
+      vivo = false;
+    };
+  }, [terreno]);
+  const cambiar = (c: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     setF({ ...f, [c]: e.target.value });
+    if (c === "codigo") setErrorCodigo(null);
+  };
   const n = {
     columnas: Number(f.columnas) || 0,
     filas: Number(f.filas) || 0,
@@ -86,7 +104,9 @@ function FormularioTerreno({
         ),
       );
     } catch (err) {
-      setError(mensajeError(err));
+      const m = mensajeError(err);
+      setError(m);
+      if (/código/i.test(m)) setErrorCodigo(m);
     } finally {
       setGuardando(false);
     }
@@ -103,7 +123,7 @@ function FormularioTerreno({
           <button type="button" onClick={onCerrar} className={claseBotonSecundario}>
             Cancelar
           </button>
-          <button type="submit" form="form-terreno" disabled={guardando || !valido} className={claseBoton}>
+          <button type="submit" form="form-terreno" disabled={guardando} className={claseBoton}>
             {guardando && <Loader2 size={16} className="animate-spin" />}{" "}
             {terreno ? "Guardar cambios" : "Registrar terreno"}
           </button>
@@ -112,8 +132,25 @@ function FormularioTerreno({
     >
       <form id="form-terreno" onSubmit={enviar} className="space-y-4">
         <div className="grid gap-3 sm:grid-cols-3">
-          <Campo etiqueta="Código">
-            <input className={claseControl} value={f.codigo} onChange={cambiar("codigo")} maxLength={20} required placeholder="T001" />
+          <Campo
+            etiqueta="Código"
+            error={errorCodigo}
+            ayuda={
+              codigoFijo
+                ? "No se cambia: sus lotes y plantas ya llevan este código."
+                : terreno
+                  ? undefined
+                  : "Se propone el siguiente; puede cambiarlo."
+            }
+          >
+            <input
+              className={claseControl}
+              value={f.codigo}
+              onChange={cambiar("codigo")}
+              maxLength={20}
+              disabled={codigoFijo}
+              placeholder="Automático"
+            />
           </Campo>
           <Campo etiqueta="Nombre" className="sm:col-span-2">
             <input className={claseControl} value={f.nombre} onChange={cambiar("nombre")} maxLength={100} required placeholder="Terreno El Carmen" />
@@ -127,11 +164,11 @@ function FormularioTerreno({
             <Grid3x3 size={14} /> Cuadrícula y marco de plantación
           </p>
           <div className="grid gap-3 sm:grid-cols-4">
-            <Campo etiqueta="Árboles por fila" ayuda="columnas">
-              <input type="number" min={1} max={200} className={claseControl} value={f.columnas} onChange={cambiar("columnas")} required />
-            </Campo>
             <Campo etiqueta="Filas">
               <input type="number" min={1} max={200} className={claseControl} value={f.filas} onChange={cambiar("filas")} required />
+            </Campo>
+            <Campo etiqueta="Columnas" ayuda="Árboles en cada fila">
+              <input type="number" min={1} max={200} className={claseControl} value={f.columnas} onChange={cambiar("columnas")} required />
             </Campo>
             <Campo etiqueta="Entre plantas (m)">
               <input type="number" min={0.5} max={20} step="0.5" className={claseControl} value={f.distancia_plantas_m} onChange={cambiar("distancia_plantas_m")} required />
@@ -180,6 +217,7 @@ function RepartirTerreno({
   const [meses, setMeses] = useState("");
   const [variedad, setVariedad] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [errorEdad, setErrorEdad] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState(false);
   const bloques =
     Number(n) > 0
@@ -189,8 +227,10 @@ function RepartirTerreno({
   const enviar = async (e: FormEvent) => {
     e.preventDefault();
     setError(null);
-    if (plantado && modo === "fecha" && !fecha) return setError("Indique la fecha de siembra");
-    if (plantado && modo === "edad" && !anios && !meses) return setError("Indique la edad de la plantación");
+    if (plantado && modo === "edad" && !anios && !meses) {
+      setErrorEdad("Indique los años o los meses");
+      return setError("Indique la edad de la plantación");
+    }
     setOcupado(true);
     try {
       onHecho(
@@ -231,7 +271,7 @@ function RepartirTerreno({
       <form id="form-repartir" onSubmit={enviar} className="space-y-4">
         <div className="flex flex-wrap items-end gap-3">
           <Campo etiqueta="Número de lotes" className="w-32">
-            <input type="number" min={1} max={50} className={claseControl} value={n} onChange={(e) => setN(e.target.value)} />
+            <input type="number" min={1} max={50} className={claseControl} value={n} onChange={(e) => setN(e.target.value)} required />
           </Campo>
           <p className="pb-2 text-xs text-muted-foreground">
             {bloques
@@ -271,15 +311,15 @@ function RepartirTerreno({
             <div className="grid gap-3 sm:grid-cols-3">
               {modo === "fecha" ? (
                 <Campo etiqueta="Fecha de siembra">
-                  <input type="date" max={hoy()} className={claseControl} value={fecha} onChange={(e) => setFecha(e.target.value)} />
+                  <input type="date" max={hoy()} className={claseControl} value={fecha} onChange={(e) => setFecha(e.target.value)} required />
                 </Campo>
               ) : (
                 <>
-                  <Campo etiqueta="Años">
-                    <input type="number" min={0} max={80} className={claseControl} value={anios} onChange={(e) => setAnios(e.target.value)} />
+                  <Campo etiqueta="Años" error={errorEdad}>
+                    <input type="number" min={0} max={80} className={claseControl} value={anios} onChange={(e) => { setAnios(e.target.value); setErrorEdad(null); }} />
                   </Campo>
                   <Campo etiqueta="Meses">
-                    <input type="number" min={0} max={11} className={claseControl} value={meses} onChange={(e) => setMeses(e.target.value)} />
+                    <input type="number" min={0} max={11} className={claseControl} value={meses} onChange={(e) => { setMeses(e.target.value); setErrorEdad(null); }} />
                   </Campo>
                 </>
               )}
@@ -627,7 +667,7 @@ export function Terrenos() {
         <Vacio
           icono={<LandPlot size={22} />}
           titulo="Sin terrenos"
-          texto="Registra un terreno con su número de árboles por fila y de filas; después repártelo en lotes."
+          texto="Registra un terreno con su número de filas y columnas de árboles; después repártelo en lotes."
         />
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
@@ -677,7 +717,7 @@ export function Terrenos() {
                 </div>
                 {(t.tareas_vencidas > 0 || t.plantas_enfermas > 0) && (
                   <p className="text-xs font-bold text-destructive">
-                    {[t.tareas_vencidas ? `${t.tareas_vencidas} tarea(s) vencida(s)` : "", t.plantas_enfermas ? `${t.plantas_enfermas} planta(s) enferma(s)` : ""]
+                    {[t.tareas_vencidas ? plural(t.tareas_vencidas, "tarea vencida", "tareas vencidas") : "", t.plantas_enfermas ? plural(t.plantas_enfermas, "planta enferma", "plantas enfermas") : ""]
                       .filter(Boolean)
                       .join(" · ")}
                   </p>

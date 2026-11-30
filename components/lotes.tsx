@@ -24,6 +24,7 @@ import {
   mensajeError,
   useAvisos,
   useCarga,
+  plural,
 } from "./ui";
 
 type ModoSiembra = "fecha" | "edad";
@@ -82,17 +83,21 @@ export function FormularioLote({
   const [modo, setModo] = useState<ModoSiembra>(lote?.fecha_siembra_estimada ? "edad" : "fecha");
   const [error, setError] = useState<string | null>(null);
   const [guardando, setGuardando] = useState(false);
+  const [errores, setErrores] = useState<Partial<Record<"edad" | "codigo" | "nombre", string>>>({});
 
-  const cambiar = (campo: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
+  const cambiar = (campo: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
     setF({ ...f, [campo]: e.target.value });
+    setErrores({});
+  };
   const numero = (v: string) => (v.trim() === "" ? undefined : Number(v));
 
   const enviar = async (e: FormEvent) => {
     e.preventDefault();
     setError(null);
-    if (plantado && modo === "fecha" && !f.fecha_siembra) return setError("Indique la fecha de siembra");
-    if (plantado && modo === "edad" && !f.edad_anios && !f.edad_meses)
+    if (plantado && modo === "edad" && !f.edad_anios && !f.edad_meses) {
+      setErrores({ edad: "Indique los años o los meses" });
       return setError("Indique la edad de la plantación");
+    }
     setGuardando(true);
     try {
       const guardado = await agro.guardarLote(
@@ -114,7 +119,11 @@ export function FormularioLote({
       );
       onGuardado(guardado);
     } catch (err) {
-      setError(mensajeError(err));
+      const m = mensajeError(err);
+      setError(m);
+      // El aviso del servidor también va debajo del campo al que se refiere.
+      if (/código/i.test(m)) setErrores({ codigo: m });
+      else if (/nombre/i.test(m)) setErrores({ nombre: m });
     } finally {
       setGuardando(false);
     }
@@ -140,7 +149,7 @@ export function FormularioLote({
     >
       <form id="form-lote" onSubmit={enviar} className="space-y-5">
         <div className="grid gap-3 sm:grid-cols-3">
-          <Campo etiqueta="Código">
+          <Campo etiqueta="Código" error={errores.codigo}>
             <input
               className={claseControl}
               value={f.codigo_lote}
@@ -150,7 +159,7 @@ export function FormularioLote({
               placeholder="L006"
             />
           </Campo>
-          <Campo etiqueta="Nombre" className="sm:col-span-2">
+          <Campo etiqueta="Nombre" className="sm:col-span-2" error={errores.nombre}>
             <input
               className={claseControl}
               value={f.nombre_lote}
@@ -251,11 +260,12 @@ export function FormularioLote({
                     className={claseControl}
                     value={f.fecha_siembra}
                     onChange={cambiar("fecha_siembra")}
+                    required
                   />
                 </Campo>
               ) : (
                 <>
-                  <Campo etiqueta="Años">
+                  <Campo etiqueta="Años" error={errores.edad}>
                     <input
                       type="number"
                       min={0}
@@ -703,10 +713,10 @@ export function Lotes({ soloSinTerreno = false }: { soloSinTerreno?: boolean }) 
               <p className="text-xs text-muted-foreground">
                 {l.tareas_vencidas > 0 ? (
                   <span className="font-bold text-destructive">
-                    {l.tareas_vencidas} tarea(s) vencida(s) ·{" "}
+                    {plural(l.tareas_vencidas, "tarea vencida", "tareas vencidas")} ·{" "}
                   </span>
                 ) : null}
-                {l.tareas_pendientes} pendiente(s) · última actividad{" "}
+                {plural(l.tareas_pendientes, "pendiente", "pendientes")} · última actividad{" "}
                 {l.ultima_actividad ? fechaRelativa(l.ultima_actividad).toLowerCase() : "sin registrar"}
               </p>
             </button>

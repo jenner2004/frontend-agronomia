@@ -1,6 +1,5 @@
 import { Lightbulb } from "lucide-react";
-import { DiasReinspeccion, Recomendaciones } from "@/components/recomendaciones";
-import { TiposActividad } from "@/components/tipos-actividad";
+import { PaginaRecomendaciones } from "@/components/pagina-recomendaciones";
 import { Encabezado, RequierePermiso } from "@/components/ui";
 
 export default function RecomendacionesPage() {
@@ -12,9 +11,7 @@ export default function RecomendacionesPage() {
           titulo="Recomendaciones y configuración"
           descripcion="Reglas que generan las sugerencias del calendario, tipos de actividad y días de reinspección."
         />
-        <Recomendaciones />
-        <TiposActividad />
-        <DiasReinspeccion />
+        <PaginaRecomendaciones />
       </div>
     </RequierePermiso>
   );

@@ -19,6 +19,7 @@ import {
 import { agro, Catalogos, Planificacion, Resultado, Sugerencia } from "@/services/agronomia";
 import { edadTexto, fechaCorta, fechaLarga, hoy } from "@/lib/fechas";
 import { ListaAfectaciones } from "./afectaciones";
+import { MapaDeActividad } from "./mapa-actividad";
 import { agruparPorTarea, GrupoResultados } from "./resultados";
 import { SelectorEstudiantes } from "./selector-estudiantes";
 import {
@@ -31,6 +32,7 @@ import {
   claseControl,
   mensajeError,
   useCarga,
+  plural,
 } from "./ui";
 import { cn } from "@/lib/utils";
 
@@ -114,7 +116,7 @@ export function DetalleActividad({
     setOcupado(true);
     try {
       const r = await agro.asignar(a.id, seleccion, cursoId ?? undefined);
-      onCambio(`Asignada a ${r.asignados.length} estudiante(s)`);
+      onCambio(`Asignada a ${plural(r.asignados.length, "estudiante", "estudiantes")}`);
     } catch (e) {
       onCambio(mensajeError(e), "error");
     } finally {
@@ -274,6 +276,8 @@ export function DetalleActividad({
           {a.observacion && (
             <p className="rounded-lg bg-muted/60 px-3 py-2 text-foreground">{a.observacion}</p>
           )}
+
+          {a.plantas.length > 0 && <MapaDeActividad actividad={a} />}
 
           <div>
             <h3 className="mb-2 flex items-center gap-2 text-xs font-black text-muted-foreground uppercase">

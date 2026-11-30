@@ -1,11 +1,38 @@
 import { apiBlob, apiFetch } from "./api";
 
 /** API del módulo de gestión agronómica (backend-agronomia). */
-const api = <T>(ruta: string, metodo = "GET", cuerpo?: unknown) =>
-  apiFetch<T>(`/agronomia${ruta}`, {
+/**
+ * Nombres de tipos de actividad que se crearon sin tilde. En la base no se
+ * cambian (el script SQL y las apps los ubican por ese nombre); solo se
+ * muestran bien escritos.
+ */
+const TIPOS_CON_TILDE: Record<string, string> = {
+  "Inspeccion Fitosanitaria": "Inspección Fitosanitaria",
+  Fertilizacion: "Fertilización",
+  Floracion: "Floración",
+  Fructificacion: "Fructificación",
+  Polinizacion: "Polinización",
+  "Preparacion del Suelo": "Preparación del Suelo",
+};
+/** Nombre de un tipo como se muestra (con tilde si se creó sin ella). */
+export const nombreVisible = (nombre: string) => TIPOS_CON_TILDE[nombre] ?? nombre;
+const CLAVES_TIPO = new Set(["tipo", "nombre", "nombre_tarea", "tipo_tarea"]);
+
+function conTildes(v: unknown, clave = ""): unknown {
+  if (typeof v === "string") return CLAVES_TIPO.has(clave) ? (TIPOS_CON_TILDE[v] ?? v) : v;
+  if (Array.isArray(v)) return v.map((x) => conTildes(x, clave));
+  if (v && typeof v === "object") return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, conTildes(x, k)]));
+  return v;
+}
+
+const api = async <T>(ruta: string, metodo = "GET", cuerpo?: unknown) => {
+  const datos = await apiFetch<T>(`/agronomia${ruta}`, {
     method: metodo,
     body: cuerpo === undefined ? undefined : JSON.stringify(cuerpo),
   });
+  // La configuración de tipos recibe el nombre real: al guardar se envía tal cual.
+  return ruta.startsWith("/configuracion/") ? datos : (conTildes(datos) as T);
+};
 
 // ------------------------------------------------------------------ tipos
 
@@ -491,6 +518,12 @@ export interface EvidenciaTarea {
   fotos_minimas: number;
   fotos_visibles: number;
   fotos_faltantes: number;
+  /** v14: la actividad marcó plantas; cada foto va con su planta y el máximo es por planta. */
+  fotos_por_planta?: boolean;
+  /** Máximo por tarea (5), o null si es por planta. */
+  fotos_maximas?: number | null;
+  /** Máximo por planta (2) si fotos_por_planta. */
+  fotos_maximas_planta?: number | null;
   fotos: Foto[];
 }
 
@@ -540,6 +573,58 @@ export interface Conteo {
   cumplimiento: number | null;
   /** A tiempo sobre las terminadas con fecha conocida; null si no hay. */
   puntualidad: number | null;
+}
+
+/** Seguimiento de tareas: cada actividad con cómo va cada estudiante. */
+export interface SeguimientoEstudiante {
+  tarea_id: number;
+  estudiante_id: number;
+  nombre: string;
+  estado: EstadoTarea;
+  situacion: Situacion;
+  finalizada: string | null;
+  por_revisar: number;
+  validados: number;
+  anulados: number;
+  plantas_registradas: number;
+  ultimo_registro: string | null;
+  fotos_minimas: number;
+  fotos_visibles: number;
+}
+
+export interface ResumenSeguimiento {
+  tareas: number;
+  pendientes: number;
+  en_proceso: number;
+  terminadas: number;
+  vencidas: number;
+  por_revisar: number;
+}
+
+export interface SeguimientoActividad {
+  planificacion_id: number | null;
+  actividad: string;
+  tipo: string;
+  color: string | null;
+  app_registro: "PRODUCCION" | "SANIDAD";
+  lote_id: number;
+  lote: string;
+  fecha_inicio: string;
+  fecha: string;
+  hora_inicio: string | null;
+  prioridad: Prioridad;
+  curso: string | null;
+  creado_por: string | null;
+  plantas_objetivo: number | null;
+  abierta: boolean;
+  resumen: ResumenSeguimiento;
+  estudiantes: SeguimientoEstudiante[];
+}
+
+export interface Seguimiento {
+  limitado: boolean;
+  resumen: ResumenSeguimiento & { actividades: number };
+  actividades: SeguimientoActividad[];
 }
 
 export interface FiltroReporte {
@@ -814,6 +899,7 @@ export const agro = {
 
   terrenos: (retirados = false) => api<Terreno[]>(`/terrenos?retirados=${retirados}`),
   terreno: (id: number) => api<DetalleTerreno>(`/terrenos/${id}`),
+  siguienteCodigoTerreno: () => api<{ codigo: string }>("/terrenos/siguiente-codigo"),
   guardarTerreno: (datos: Record<string, unknown>, id?: number) =>
     api<DetalleTerreno>(id ? `/terrenos/${id}` : "/terrenos", id ? "PUT" : "POST", datos),
   repartirTerreno: (id: number, datos: Record<string, unknown>) =>
@@ -865,6 +951,13 @@ export const agro = {
     estudiantes: (f: FiltroReporte) => api<ReporteEstudiantes>(`/reportes/estudiantes?${consulta(f)}`),
     recomendaciones: (f: FiltroReporte) => api<ReporteRecomendaciones>(`/reportes/recomendaciones?${consulta(f)}`),
     historial: (f: FiltroReporte) => api<ReporteHistorial>(`/reportes/historial?${consulta(f)}`),
+  },
+
+  seguimiento: (f: FiltroReporte & { estado?: "ABIERTAS" | "TODAS"; mias?: boolean }) => {
+    const params = new URLSearchParams(consulta(f));
+    if (f.estado) params.set("estado", f.estado);
+    if (f.mias) params.set("mias", "true");
+    return api<Seguimiento>(`/seguimiento?${params}`);
   },
 
   resultados: (filtro: { estado?: EstadoRegistro; planificacion_id?: number; lote_id?: number } = {}) => {

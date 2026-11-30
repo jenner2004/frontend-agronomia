@@ -152,7 +152,7 @@ export function GraficosPanel({ g, periodo }: { g: Graficos; periodo: string }) 
         <Tarjeta titulo="Por lote">
           <BarrasGrupo filas={g.por_lote.map((l) => ({ clave: l.lote_id, nombre: l.lote, ...l }))} />
         </Tarjeta>
-        <Tarjeta titulo="Revisión de resultados" detalle="Registros que devolvieron los estudiantes">
+        <Tarjeta titulo="Revisión de resultados" detalle="Registros de las tareas del periodo filtrado">
           <Revision r={g.registros} />
         </Tarjeta>
       </div>

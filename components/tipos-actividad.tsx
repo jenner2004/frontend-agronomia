@@ -2,7 +2,7 @@
 
 import { FormEvent, useState } from "react";
 import { Camera, Loader2, Package, Pencil, Plus } from "lucide-react";
-import { agro, TipoConfig } from "@/services/agronomia";
+import { agro, nombreVisible, TipoConfig } from "@/services/agronomia";
 import {
   Campo,
   Cargando,
@@ -13,12 +13,13 @@ import {
   claseBotonSecundario,
   claseControl,
   mensajeError,
+  plural,
   useAvisos,
   useCarga,
 } from "./ui";
 import { cn } from "@/lib/utils";
 
-const APPS = { PRODUCCION: "Producción (app de Jordan)", SANIDAD: "Sanidad (app de Abad)" } as const;
+const APPS = { PRODUCCION: "App de Producción", SANIDAD: "App de Sanidad" } as const;
 
 type Datos = Pick<TipoConfig, "nombre" | "descripcion" | "color" | "consume_insumos" | "app_registro" | "fotos_minimas" | "estado">;
 
@@ -66,14 +67,14 @@ function Formulario({
     <Modal
       abierto
       onCerrar={onCerrar}
-      titulo={tipo ? `Editar «${tipo.nombre}»` : "Nuevo tipo de actividad"}
+      titulo={tipo ? `Editar «${nombreVisible(tipo.nombre)}»` : "Nuevo tipo de actividad"}
       subtitulo="Lo usan el calendario, las recomendaciones y las apps que registran las tareas"
       pie={
         <>
           <button type="button" onClick={onCerrar} className={claseBotonSecundario}>
             Cancelar
           </button>
-          <button type="submit" form="form-tipo" disabled={guardando || d.nombre.trim().length < 3} className={claseBoton}>
+          <button type="submit" form="form-tipo" disabled={guardando} className={claseBoton}>
             {guardando && <Loader2 size={16} className="animate-spin" />} Guardar
           </button>
         </>
@@ -93,6 +94,7 @@ function Formulario({
           <input
             className={claseControl}
             value={d.nombre}
+            minLength={3}
             maxLength={100}
             disabled={nombreFijo}
             onChange={(e) => setD({ ...d, nombre: e.target.value })}
@@ -195,11 +197,12 @@ export function TiposActividad() {
             <PuntoColor color={t.color} />
             <div className="min-w-0 flex-1">
               <p className="text-sm font-bold text-foreground">
-                {t.nombre}
+                {nombreVisible(t.nombre)}
                 {t.estado === "INACTIVO" && <span className="ml-2 text-xs font-semibold text-muted-foreground">Inactivo</span>}
               </p>
               <p className="text-xs text-muted-foreground">
-                {APPS[t.app_registro]} · {t.actividades} actividad(es) · {t.campos.length} dato(s) que devuelve el estudiante
+                {APPS[t.app_registro]} · {plural(t.actividades, "actividad", "actividades")} ·{" "}
+                {plural(t.campos.length, "dato que devuelve", "datos que devuelve")} el estudiante
               </p>
             </div>
             <span className="flex items-center gap-1 text-xs font-semibold text-muted-foreground" title="Fotos mínimas por tarea">
@@ -214,7 +217,7 @@ export function TiposActividad() {
               type="button"
               onClick={() => setEditar({ tipo: t })}
               className="rounded-lg p-2 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-              aria-label={`Editar ${t.nombre}`}
+              aria-label={`Editar ${nombreVisible(t.nombre)}`}
             >
               <Pencil size={15} />
             </button>

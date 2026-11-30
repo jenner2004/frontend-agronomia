@@ -222,6 +222,9 @@ export function FotosTarea({
       <p className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
         <Camera size={13} /> Fotos de evidencia: {visibles}
         {minimo > 0 && ` · mínimo ${minimo}`}
+        {evidencia.fotos_por_planta && evidencia.fotos_maximas_planta
+          ? ` · hasta ${evidencia.fotos_maximas_planta} por planta`
+          : ""}
       </p>
       {fotos.length > 0 && (
         <div className="flex flex-wrap gap-2">

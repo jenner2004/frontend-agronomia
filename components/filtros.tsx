@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { X } from "lucide-react";
+import { SlidersHorizontal, X } from "lucide-react";
 import type { Catalogos } from "@/services/agronomia";
 import { MESES, fechaCorta, hoy, inicioMes, sumarDias, sumarMeses } from "@/lib/fechas";
 import { claseControl } from "./ui";
@@ -84,6 +84,37 @@ export function resumenFiltros(f: Filtros, cat: Pick<Catalogos, "lotes" | "tipos
   return [textoPeriodo(f.desde, f.hasta), lote?.nombre_lote, tipo?.nombre, curso?.nombre].filter(Boolean).join(" · ");
 }
 
+/**
+ * En el celular los filtros ocupaban media pantalla antes del contenido: ahí
+ * quedan plegados detrás de un botón «Filtros». En pantallas medianas y
+ * grandes se ven siempre.
+ */
+export function FiltrosPlegables({
+  activos,
+  children,
+  className,
+}: {
+  activos: boolean;
+  children: React.ReactNode;
+  className?: string;
+}) {
+  const [abierto, setAbierto] = useState(false);
+  return (
+    <div className={cn("space-y-2 print:hidden", className)}>
+      <button
+        type="button"
+        onClick={() => setAbierto(!abierto)}
+        aria-expanded={abierto}
+        className="flex h-9 items-center gap-2 rounded-lg border border-border bg-card px-3 text-xs font-bold text-foreground sm:hidden"
+      >
+        <SlidersHorizontal size={14} /> Filtros
+        {activos && <span className="h-2 w-2 rounded-full bg-primary" aria-label="hay filtros aplicados" />}
+      </button>
+      <div className={cn("flex-wrap items-end gap-2 sm:flex", abierto ? "flex" : "hidden")}>{children}</div>
+    </div>
+  );
+}
+
 export function BarraFiltros({
   filtros,
   catalogos,
@@ -104,7 +135,7 @@ export function BarraFiltros({
   const { estado, cambiar } = filtros;
   const control = cn(claseControl, "h-9 w-auto max-w-full");
   return (
-    <div className="flex flex-wrap items-end gap-2 print:hidden">
+    <FiltrosPlegables activos={filtros.activos}>
       <select
         className={control}
         value={estado.periodo}
@@ -190,7 +221,7 @@ export function BarraFiltros({
           <X size={14} /> Quitar filtros
         </button>
       )}
-    </div>
+    </FiltrosPlegables>
   );
 }
 

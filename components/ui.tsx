@@ -70,21 +70,100 @@ export function Encabezado({
   );
 }
 
+type Control = HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
+const esControl = (e: EventTarget | null): e is Control =>
+  e instanceof HTMLInputElement || e instanceof HTMLSelectElement || e instanceof HTMLTextAreaElement;
+
+/** Mensaje en español de una regla del navegador (required, min, max…) que no se cumple. */
+export function mensajeValidez(c: Control): string {
+  const v = c.validity;
+  if (v.valueMissing) {
+    if (c instanceof HTMLSelectElement) return "Elija una opción";
+    if (c.type === "date") return "Elija la fecha";
+    if (c.type === "time") return "Indique la hora";
+    return "Complete este campo";
+  }
+  if (v.badInput) return "Escriba un número válido";
+  if (v.rangeUnderflow) return `Debe ser ${(c as HTMLInputElement).min} o más`;
+  if (v.rangeOverflow) return `Debe ser ${(c as HTMLInputElement).max} o menos`;
+  if (v.stepMismatch) return `Use múltiplos de ${(c as HTMLInputElement).step}`;
+  if (v.tooShort) return `Escriba al menos ${(c as HTMLInputElement).minLength} caracteres`;
+  if (v.typeMismatch) return c.type === "email" ? "Correo inválido" : "Formato inválido";
+  if (v.patternMismatch) return c.title || "Formato inválido";
+  return c.validationMessage;
+}
+
+/**
+ * Etiqueta + control + ayuda. Si el control no cumple sus reglas (required,
+ * min, max…) al enviar el formulario, el mensaje sale debajo del campo, el
+ * borde se pone rojo y se lleva la vista al primer campo con error (en vez de
+ * la burbuja del navegador). `error` sirve para reglas propias del formulario.
+ */
 export function Campo({
   etiqueta,
   ayuda,
+  error,
   children,
   className = "",
 }: {
   etiqueta: string;
   ayuda?: string;
+  error?: string | null | false;
   children: ReactNode;
   className?: string;
 }) {
+  const ref = useRef<HTMLLabelElement>(null);
+  const [nativo, setNativo] = useState<string | null>(null);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    // «invalid» no burbujea: se escucha en la fase de captura.
+    const alFallar = (e: Event) => {
+      if (!esControl(e.target)) return;
+      e.preventDefault(); // sin la burbuja del navegador
+      setNativo(mensajeValidez(e.target));
+      const primero = e.target.form?.querySelector("input:invalid, select:invalid, textarea:invalid");
+      if (primero === e.target) {
+        e.target.focus({ preventScroll: true });
+        e.target.scrollIntoView({ block: "center", behavior: "smooth" });
+      }
+    };
+    const alCambiar = (e: Event) => {
+      if (!esControl(e.target)) return;
+      const c = e.target;
+      // Una vez mostrado, el mensaje sigue lo que se escribe hasta que el campo queda bien.
+      setNativo((antes) => (antes === null ? null : c.validity.valid ? null : mensajeValidez(c)));
+    };
+    el.addEventListener("invalid", alFallar, true);
+    el.addEventListener("input", alCambiar, true);
+    el.addEventListener("change", alCambiar, true);
+    return () => {
+      el.removeEventListener("invalid", alFallar, true);
+      el.removeEventListener("input", alCambiar, true);
+      el.removeEventListener("change", alCambiar, true);
+    };
+  }, []);
+
+  // Un error propio nuevo lleva la vista a este campo.
+  useEffect(() => {
+    if (error) ref.current?.scrollIntoView({ block: "center", behavior: "smooth" });
+  }, [error]);
+
+  const mensaje = error || nativo;
   return (
-    <label className={`flex flex-col gap-1.5 ${className}`}>
+    <label
+      ref={ref}
+      data-error={mensaje ? "true" : undefined}
+      className={`flex flex-col gap-1.5 ${className} ${mensaje ? "[&_:is(input,select,textarea)]:border-destructive [&_:is(input,select,textarea):focus-visible]:border-destructive [&_:is(input,select,textarea):focus-visible]:ring-destructive/25" : ""}`}
+    >
       <span className="text-xs font-bold text-foreground">{etiqueta}</span>
       {children}
+      {mensaje && (
+        <span role="alert" className="flex items-center gap-1 text-[11px] font-semibold text-destructive">
+          <AlertCircle size={12} className="shrink-0" /> {mensaje}
+        </span>
+      )}
       {ayuda && <span className="text-[11px] text-muted-foreground">{ayuda}</span>}
     </label>
   );
@@ -201,6 +280,9 @@ export function Vacio({
 }
 
 /** Punto de color del tipo de actividad. */
+/** «1 tarea» / «3 tareas» (en vez de «tarea(s)»). */
+export const plural = (n: number, uno: string, varios: string) => `${n} ${n === 1 ? uno : varios}`;
+
 export const colorTipo = (color: string | null | undefined) => color ?? "#64748b";
 
 export function PuntoColor({
@@ -257,7 +339,7 @@ export const ordenPrioridad = (prioridad: string) => ({ ALTA: 0, MEDIA: 1, BAJA:
 
 export function PrioridadBadge({ prioridad }: { prioridad: string }) {
   return (
-    <span className={`rounded-md px-2 py-0.5 text-[11px] font-bold ${ESTILO_PRIORIDAD[prioridad] ?? ""}`}>
+    <span className={`rounded-md px-2 py-0.5 text-[11px] font-bold whitespace-nowrap ${ESTILO_PRIORIDAD[prioridad] ?? ""}`}>
       Prioridad {prioridad.toLowerCase()}
     </span>
   );

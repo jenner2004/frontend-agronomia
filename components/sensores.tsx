@@ -6,7 +6,7 @@ import { agro, DatosSensores, LecturaSensor, SensorLote, VariableAmbiental } fro
 import { descargarCsv } from "@/lib/csv";
 import { cn } from "@/lib/utils";
 import { ESTILO_ESTADO, ICONO_VARIABLE, NOMBRE, TEXTO_ESTADO, TarjetaSensor, haceHoras, valorConUnidad } from "./condiciones";
-import { Cargando, ErrorCarga, Vacio, claseBotonSecundario, claseControl, useCarga } from "./ui";
+import { Cargando, ErrorCarga, Vacio, claseBotonSecundario, claseControl, useCarga, plural } from "./ui";
 
 const PERIODOS = [
   { dias: 1, texto: "Hoy" },
@@ -30,7 +30,7 @@ function Resumen({ d }: { d: DatosSensores }) {
   const sinSync = d.sensores.filter((s) => !s.reciente).length;
   const dispositivos = new Set(d.sensores.map((s) => s.dispositivo_id)).size;
   const tarjetas = [
-    { titulo: "Dispositivos activos", valor: dispositivos, detalle: d.dispositivos_inactivos ? `${d.dispositivos_inactivos} apagado(s), no se muestran` : "Estaciones con sensores" },
+    { titulo: "Dispositivos activos", valor: dispositivos, detalle: d.dispositivos_inactivos ? `${plural(d.dispositivos_inactivos, "apagado", "apagados")}, no se muestran` : "Estaciones con sensores" },
     { titulo: "Sensores", valor: d.sensores.length, detalle: [...new Set(d.sensores.map((s) => NOMBRE[s.tipo] ?? s.tipo))].join(", ") || "—" },
     { titulo: "Fuera de rango", valor: fuera, detalle: "Según su última lectura", tono: fuera ? "text-destructive" : "" },
     { titulo: "Sin datos recientes", valor: sinSync, detalle: `Más de ${d.dias_reciente} días sin sincronizar`, tono: sinSync ? "text-warning-foreground dark:text-warning" : "" },
@@ -108,7 +108,7 @@ function TablaLecturas({ lecturas, variable }: { lecturas: LecturaSensor[]; vari
         <div>
           <h2 className="text-sm font-black text-foreground">Últimas lecturas</h2>
           <p className="text-xs text-muted-foreground">
-            {filas.length} lectura(s){lecturas.length >= 200 ? " · se muestran las 200 más recientes del periodo" : ""}
+            {plural(filas.length, "lectura", "lecturas")}{lecturas.length >= 200 ? " · se muestran las 200 más recientes del periodo" : ""}
           </p>
         </div>
         <button type="button" onClick={exportar} disabled={!filas.length} className={cn(claseBotonSecundario, "h-9")}>

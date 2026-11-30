@@ -135,13 +135,14 @@ export function BusquedaAgronomica({ permisos }: { permisos: Set<string> }) {
   const lista = estado.datos && estado.q === q ? grupos(estado.datos, permisos) : [];
 
   return (
-    <div ref={caja} className="relative w-full sm:w-80">
+    <div ref={caja} className="relative w-full sm:w-96">
       <Search size={16} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted-foreground" />
       <input
         type="text"
         role="searchbox"
         className={cn(claseControl, "pr-9 pl-9")}
-        placeholder="Buscar lote, planta, actividad, insumo…"
+        placeholder="Buscar en el cultivo…"
+        title="Lotes, plantas, actividades, insumos, cursos y estudiantes"
         value={texto}
         maxLength={100}
         onChange={(e) => {

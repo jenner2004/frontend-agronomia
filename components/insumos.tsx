@@ -13,9 +13,11 @@ import {
   claseBotonSecundario,
   claseControl,
   mensajeError,
+  plural,
   useAvisos,
   useCarga,
 } from "./ui";
+import { cn } from "@/lib/utils";
 
 const CATEGORIAS: Record<CategoriaInsumo, string> = {
   FERTILIZANTE: "Fertilizante",
@@ -42,6 +44,20 @@ function estadoStock(i: Insumo) {
   return { texto: "Suficiente", clase: "bg-success/15 text-primary", barra: "bg-primary" };
 }
 
+/** Las mismas del backend (UNIDADES_INSUMO). */
+const UNIDADES: { valor: string; texto: string }[] = [
+  { valor: "kg", texto: "Kilogramo (kg)" },
+  { valor: "g", texto: "Gramo (g)" },
+  { valor: "lb", texto: "Libra (lb)" },
+  { valor: "qq", texto: "Quintal (qq)" },
+  { valor: "L", texto: "Litro (L)" },
+  { valor: "mL", texto: "Mililitro (mL)" },
+  { valor: "gal", texto: "Galón (gal)" },
+  { valor: "saco", texto: "Saco" },
+  { valor: "funda", texto: "Funda" },
+  { valor: "unidad", texto: "Unidad" },
+];
+
 function FormularioInsumo({
   insumo,
   onCerrar,
@@ -62,6 +78,7 @@ function FormularioInsumo({
     estado: insumo?.estado ?? "ACTIVO",
   });
   const [error, setError] = useState<string | null>(null);
+  const [errorNombre, setErrorNombre] = useState<string | null>(null);
   const [guardando, setGuardando] = useState(false);
 
   const enviar = async (e: FormEvent) => {
@@ -72,15 +89,19 @@ function FormularioInsumo({
       const datos: Record<string, unknown> = {
         nombre: f.nombre,
         categoria: f.categoria,
-        unidad: f.unidad,
         stock_minimo: f.stock_minimo ? Number(f.stock_minimo) : 0,
       };
       if (insumo) datos.estado = f.estado;
-      else if (f.stock_inicial) datos.stock_inicial = Number(f.stock_inicial);
+      else {
+        datos.unidad = f.unidad;
+        if (f.stock_inicial) datos.stock_inicial = Number(f.stock_inicial);
+      }
       await agro.guardarInsumo(datos, insumo?.id);
       onGuardado(insumo ? "Insumo actualizado" : `${f.nombre} registrado`);
     } catch (err) {
-      setError(mensajeError(err));
+      const m = mensajeError(err);
+      setError(m);
+      if (/nombre/i.test(m)) setErrorNombre(m);
     } finally {
       setGuardando(false);
     }
@@ -103,14 +124,17 @@ function FormularioInsumo({
       }
     >
       <form id="form-insumo" onSubmit={enviar} className="grid gap-3 sm:grid-cols-2">
-        <Campo etiqueta="Nombre" className="sm:col-span-2">
+        <Campo etiqueta="Nombre" className="sm:col-span-2" error={errorNombre}>
           <input
             className={claseControl}
             value={f.nombre}
-            onChange={(e) => setF({ ...f, nombre: e.target.value })}
+            onChange={(e) => {
+              setF({ ...f, nombre: e.target.value });
+              setErrorNombre(null);
+            }}
             maxLength={100}
             required
-            placeholder="Urea 46 %"
+            placeholder="Ej.: Urea 46 %"
           />
         </Campo>
         <Campo etiqueta="Categoría">
@@ -126,17 +150,31 @@ function FormularioInsumo({
             ))}
           </select>
         </Campo>
-        <Campo etiqueta="Unidad" ayuda="kg, L, saco, unidad…">
-          <input
+        <Campo
+          etiqueta="Unidad"
+          ayuda={
+            insumo
+              ? "No se cambia después de crear el insumo: su stock y consumos están en esta unidad."
+              : "En esta unidad se llevan el stock, las entradas y los consumos."
+          }
+        >
+          <select
             className={claseControl}
             value={f.unidad}
+            disabled={!!insumo}
             onChange={(e) => setF({ ...f, unidad: e.target.value })}
-            maxLength={20}
-            required
-          />
+          >
+            {/* Una unidad antigua que no está en la lista se muestra tal cual. */}
+            {!UNIDADES.some((u) => u.valor === f.unidad) && <option value={f.unidad}>{f.unidad}</option>}
+            {UNIDADES.map((u) => (
+              <option key={u.valor} value={u.valor}>
+                {u.texto}
+              </option>
+            ))}
+          </select>
         </Campo>
         {!insumo && (
-          <Campo etiqueta="Stock inicial">
+          <Campo etiqueta={`Stock inicial (${f.unidad})`}>
             <input
               type="number"
               min={0}
@@ -147,7 +185,7 @@ function FormularioInsumo({
             />
           </Campo>
         )}
-        <Campo etiqueta="Stock mínimo" ayuda="Por debajo de este valor se genera una alerta">
+        <Campo etiqueta={`Stock mínimo (${f.unidad})`} ayuda="Por debajo de este valor se genera una alerta">
           <input
             type="number"
             min={0}
@@ -227,7 +265,7 @@ function MovimientoModal({
           <button type="button" onClick={onCerrar} className={claseBotonSecundario}>
             Cerrar
           </button>
-          <button type="submit" form="form-mov" disabled={guardando || !cantidad} className={claseBoton}>
+          <button type="submit" form="form-mov" disabled={guardando} className={claseBoton}>
             {guardando && <Loader2 size={16} className="animate-spin" />} Registrar
           </button>
         </>
@@ -265,7 +303,7 @@ function MovimientoModal({
           >
             <input
               type="number"
-              min={0}
+              min={tipo === "ENTRADA" ? 0.01 : 0}
               step="0.01"
               className={claseControl}
               value={cantidad}
@@ -348,8 +386,15 @@ export function Insumos() {
       {nodo}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm text-muted-foreground">
-          {insumos.length} insumo(s)
-          {alerta ? <span className="font-bold text-destructive"> · {alerta} requieren atención</span> : ""}
+          {plural(insumos.length, "insumo", "insumos")}
+          {alerta ? (
+            <span className="font-bold text-destructive">
+              {" "}
+              · {alerta} {alerta === 1 ? "requiere" : "requieren"} atención
+            </span>
+          ) : (
+            ""
+          )}
         </p>
         <button type="button" onClick={() => setEditar({ insumo: null })} className={claseBoton}>
           <Plus size={16} /> Nuevo insumo
@@ -363,7 +408,68 @@ export function Insumos() {
           texto="Registra fertilizantes, abonos, plaguicidas y demás recursos para planificar su consumo."
         />
       ) : (
-        <div className="overflow-hidden rounded-2xl border border-border bg-card">
+        <>
+          {/* Celular: una tarjeta por insumo (la tabla no cabe y escondía los botones). */}
+          <ul className="space-y-2 md:hidden">
+            {insumos.map((i) => {
+              const s = estadoStock(i);
+              const referencia = Math.max(i.stock_minimo * 3, i.comprometido_7_dias, i.stock_actual, 1);
+              return (
+                <li
+                  key={i.id}
+                  className={cn("space-y-2 rounded-2xl border border-border bg-card p-4", i.estado === "INACTIVO" && "opacity-50")}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="font-bold text-foreground">{i.nombre}</p>
+                      <p className="text-xs text-muted-foreground">{CATEGORIAS[i.categoria]}</p>
+                    </div>
+                    <span
+                      className={`shrink-0 rounded-md px-2 py-0.5 text-[11px] font-bold ${i.estado === "INACTIVO" ? "bg-muted text-muted-foreground" : s.clase}`}
+                    >
+                      {i.estado === "INACTIVO" ? "Inactivo" : s.texto}
+                    </span>
+                  </div>
+                  <div>
+                    <p className="font-bold text-foreground tabular-nums">
+                      {i.stock_actual} <span className="font-normal text-muted-foreground">{i.unidad}</span>
+                      {i.stock_minimo > 0 && (
+                        <span className="ml-2 text-[11px] font-normal text-muted-foreground">mínimo {i.stock_minimo}</span>
+                      )}
+                    </p>
+                    <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-muted">
+                      <div
+                        className={`h-full rounded-full ${s.barra}`}
+                        style={{ width: `${Math.min(100, (i.stock_actual / referencia) * 100)}%` }}
+                      />
+                    </div>
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    Planificado 7 días: <b className="text-foreground">{i.comprometido_7_dias} {i.unidad}</b> · Usado este
+                    mes: <b className="text-foreground">{i.usado_mes} {i.unidad}</b>
+                  </p>
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setMovimiento(i)}
+                      className={cn(claseBotonSecundario, "h-9 flex-1 text-xs")}
+                    >
+                      Entrada o ajuste
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setEditar({ insumo: i })}
+                      className={cn(claseBotonSecundario, "h-9 text-xs")}
+                      aria-label={`Editar ${i.nombre}`}
+                    >
+                      <Pencil size={15} /> Editar
+                    </button>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        <div className="hidden overflow-hidden rounded-2xl border border-border bg-card md:block">
           <div className="custom-scrollbar overflow-x-auto">
             <table className="w-full min-w-[720px] text-sm">
               <thead className="bg-muted/40 text-left text-[11px] font-bold text-muted-foreground uppercase">
@@ -420,8 +526,9 @@ export function Insumos() {
                             type="button"
                             onClick={() => setMovimiento(i)}
                             className="rounded-lg px-2.5 py-1.5 text-xs font-bold text-primary transition-colors hover:bg-primary/10"
+                            title="Registrar una entrada o ajustar el stock contado"
                           >
-                            Stock
+                            Entrada o ajuste
                           </button>
                           <button
                             type="button"
@@ -440,6 +547,7 @@ export function Insumos() {
             </table>
           </div>
         </div>
+        </>
       )}
 
       {editar && (

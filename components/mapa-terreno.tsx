@@ -46,6 +46,10 @@ export function MapaTerreno({
   soloLote,
   elegidas = [],
   afectadas = [],
+  registradas,
+  anuladas = [],
+  atenuadas = [],
+  notas = {},
 }: {
   columnas: number;
   filas: number;
@@ -59,6 +63,14 @@ export function MapaTerreno({
   elegidas?: number[];
   /** Plantas con una afectación activa registrada por Sanidad. */
   afectadas?: number[];
+  /** Mapa de una actividad: plantas ya registradas (llevan ✓). Sin esta lista, el ✓ va en las elegidas. */
+  registradas?: number[];
+  /** Plantas con un registro anulado que aún no se vuelve a registrar (borde rojo). */
+  anuladas?: number[];
+  /** Plantas fuera de la actividad: se ven opacas. */
+  atenuadas?: number[];
+  /** Texto extra del título de cada planta (por id). */
+  notas?: Record<number, string>;
 }) {
   const [arrastre, setArrastre] = useState<{ f0: number; c0: number; f1: number; c1: number } | null>(null);
   const zona = soloLote ?? { fila_inicio: 1, fila_fin: filas, col_inicio: 1, col_fin: columnas };
@@ -119,8 +131,9 @@ export function MapaTerreno({
               const planta = plantaEn.get(`${f}-${c}`);
               const elegida = seleccion && dentro(seleccion, f, c);
               const muerta = planta?.estado_planta === "INACTIVA";
+              const conCheck = planta && (registradas ? registradas.includes(planta.id) : elegidas.includes(planta.id));
               const titulo = planta
-                ? `${planta.codigo_planta} · ${TEXTO_ESTADO[planta.estado_planta]}${afectadas.includes(planta.id) ? " · con afectación activa" : ""}`
+                ? `${planta.codigo_planta} · ${TEXTO_ESTADO[planta.estado_planta]}${afectadas.includes(planta.id) ? " · con afectación activa" : ""}${notas[planta.id] ? ` · ${notas[planta.id]}` : ""}`
                 : lote
                   ? `${lote.nombre} · fila ${f}, columna ${c}`
                   : `Libre · fila ${f}, columna ${c}`;
@@ -152,6 +165,8 @@ export function MapaTerreno({
                     planta &&
                       elegidas.includes(planta.id) &&
                       "ring-2 ring-foreground ring-offset-1 ring-offset-background",
+                    planta && anuladas.includes(planta.id) && "outline-2 -outline-offset-2 outline-destructive",
+                    planta && atenuadas.includes(planta.id) && "opacity-30",
                   )}
                   style={{
                     width: celda,
@@ -164,9 +179,7 @@ export function MapaTerreno({
                   }}
                 >
                   {muerta && <span className="text-muted-foreground">×</span>}
-                  {planta && !muerta && elegidas.includes(planta.id) && (
-                    <span className="text-[11px] text-card">✓</span>
-                  )}
+                  {planta && !muerta && conCheck && <span className="text-[11px] text-card">✓</span>}
                   {planta?.estado_planta === "ENFERMA" && (
                     <span className="h-2 w-2 rounded-full bg-destructive ring-1 ring-card" />
                   )}
@@ -193,17 +206,18 @@ export function LeyendaMapa({
 }) {
   return (
     <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-muted-foreground">
+      <span>El color de cada cuadro es su lote.</span>
       <span className="flex items-center gap-1.5">
-        <span className="h-3 w-3 rounded-[3px] bg-primary/70" /> Planta activa
+        <span className="h-3 w-3 rounded-[3px] bg-muted-foreground/45" /> Planta activa
       </span>
       <span className="flex items-center gap-1.5">
-        <span className="flex h-3 w-3 items-center justify-center rounded-[3px] bg-primary/70">
+        <span className="flex h-3 w-3 items-center justify-center rounded-[3px] bg-muted-foreground/45">
           <span className="h-1 w-1 rounded-full bg-card" />
         </span>{" "}
         En producción
       </span>
       <span className="flex items-center gap-1.5">
-        <span className="flex h-3 w-3 items-center justify-center rounded-[3px] bg-primary/70">
+        <span className="flex h-3 w-3 items-center justify-center rounded-[3px] bg-muted-foreground/45">
           <span className="h-1.5 w-1.5 rounded-full bg-destructive" />
         </span>{" "}
         Enferma
@@ -214,7 +228,7 @@ export function LeyendaMapa({
       </span>
       {conAfectadas && (
         <span className="flex items-center gap-1.5">
-          <span className="h-3 w-3 rounded-[3px] bg-primary/70 outline-2 -outline-offset-2 outline-destructive outline-dashed" />{" "}
+          <span className="h-3 w-3 rounded-[3px] bg-muted-foreground/45 outline-2 -outline-offset-2 outline-destructive outline-dashed" />{" "}
           Afectación activa (Sanidad)
         </span>
       )}

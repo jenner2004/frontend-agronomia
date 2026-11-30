@@ -29,7 +29,7 @@ import {
   fechaRelativa,
   hoy,
 } from "@/lib/fechas";
-import { Cargando, ErrorCarga, MarcaPrioridad, PuntoColor, claseBoton, useCarga } from "./ui";
+import { Cargando, ErrorCarga, MarcaPrioridad, PuntoColor, claseBoton, useCarga, plural } from "./ui";
 import { BarraFiltros, parametrosHistorial, resumenFiltros, textoPeriodo, useFiltros } from "./filtros";
 import { GraficosPanel } from "./graficos-panel";
 import { Loader2 } from "lucide-react";
@@ -196,7 +196,7 @@ export function PanelDecisiones({ permisos }: { permisos: Set<string> }) {
           valor={ind.tareas_hoy}
           detalle={
             ind.sin_asignar
-              ? `${ind.sin_asignar} actividad(es) sin asignar esta semana`
+              ? `${plural(ind.sin_asignar, "actividad", "actividades")} sin asignar esta semana`
               : "Todas las actividades tienen responsables"
           }
           tono="normal"
@@ -236,8 +236,8 @@ export function PanelDecisiones({ permisos }: { permisos: Set<string> }) {
           <span className="flex items-center gap-2">
             <ClipboardCheck size={18} className="shrink-0 text-warning-foreground dark:text-warning" />
             {ind.por_revisar === 1
-              ? "1 resultado devuelto por un estudiante espera tu revisión"
-              : `${ind.por_revisar} resultados devueltos por los estudiantes esperan tu revisión`}
+              ? "1 resultado devuelto por un estudiante espera tu revisión (de cualquier fecha)"
+              : `${ind.por_revisar} resultados devueltos por los estudiantes esperan tu revisión (de cualquier fecha)`}
           </span>
           <span className="flex items-center gap-1 text-xs font-bold text-primary">
             Revisar <ArrowRight size={14} />
@@ -363,7 +363,7 @@ export function PanelDecisiones({ permisos }: { permisos: Set<string> }) {
                   <div
                     className={`w-full rounded-md transition-[height] duration-700 ${d.fecha === hoy() ? "bg-primary" : "bg-primary/30"}`}
                     style={{ height: `${Math.max(4, (d.actividades / maxSemana) * 72)}px` }}
-                    title={`${fechaCorta(d.fecha)}: ${d.actividades} actividad(es)`}
+                    title={`${fechaCorta(d.fecha)}: ${plural(d.actividades, "actividad", "actividades")}`}
                   />
                   <span className="text-[10px] font-semibold text-muted-foreground uppercase">
                     {DIAS_CORTOS[diaSemana(d.fecha)]}
@@ -433,7 +433,7 @@ export function PanelDecisiones({ permisos }: { permisos: Set<string> }) {
                   </p>
                   <p className="mt-0.5 text-xs text-muted-foreground">
                     {l.cantidad_arboles ? `${l.cantidad_arboles} árboles · ` : ""}
-                    {l.proximas} próxima(s) esta semana
+                    {plural(l.proximas, "próxima", "próximas")} esta semana
                   </p>
                 </div>
               );

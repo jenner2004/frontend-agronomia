@@ -2,7 +2,18 @@
 
 import { DragEvent, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { Bug, CalendarDays, ChevronLeft, ChevronRight, Lightbulb, Plus, Repeat, Users } from "lucide-react";
+import {
+  AlertTriangle,
+  Bug,
+  CalendarDays,
+  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  Lightbulb,
+  Plus,
+  Repeat,
+  Users,
+} from "lucide-react";
 import { agro, claveSugerencia, Planificacion, Prioridad, Sugerencia } from "@/services/agronomia";
 import {
   DIAS_CORTOS,
@@ -19,6 +30,7 @@ import {
   sumarMeses,
 } from "@/lib/fechas";
 import { DetalleActividad, DetalleSugerencia } from "./detalle-actividad";
+import { FiltrosPlegables } from "./filtros";
 import { FormularioActividad, ValoresIniciales } from "./formulario-actividad";
 import {
   MarcaPrioridad,
@@ -71,6 +83,66 @@ function tituloRango(vista: Vista, fecha: string) {
   return `${MESES[Number(fecha.slice(5, 7)) - 1]} ${fecha.slice(0, 4)}`;
 }
 
+/**
+ * Cómo va una actividad: TERMINADA (todos los estudiantes la terminaron) o
+ * VENCIDA (pasó su fecha y alguien no la termina). La calcula el sistema; no
+ * tiene que ver con la prioridad que elige el docente.
+ */
+function situacionActividad(p: Planificacion): "TERMINADA" | "VENCIDA" | null {
+  const activos = p.asignados.filter((a) => a.estado !== "CANCELADA");
+  if (activos.length === 0) return null;
+  if (activos.every((a) => a.estado === "FINALIZADA")) return "TERMINADA";
+  return (p.fecha_fin ?? p.fecha) < hoy() ? "VENCIDA" : null;
+}
+
+function MarcaSituacion({ p }: { p: Planificacion }) {
+  const s = situacionActividad(p);
+  if (s === "TERMINADA")
+    return <CheckCircle2 size={11} className="shrink-0 text-primary" aria-label="Terminada" />;
+  if (s === "VENCIDA")
+    return <AlertTriangle size={11} className="shrink-0 text-destructive" aria-label="Vencida sin terminar" />;
+  return null;
+}
+
+const textoSituacion = (p: Planificacion) => {
+  const s = situacionActividad(p);
+  return s === "TERMINADA" ? " · terminada" : s === "VENCIDA" ? " · vencida sin terminar" : "";
+};
+
+/** Leyenda de las marcas del calendario. */
+function Leyenda() {
+  const item = "flex items-center gap-1.5";
+  return (
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-muted-foreground">
+      <span className={item}>
+        <span className="flex h-3.5 w-3.5 items-center justify-center rounded-full bg-destructive text-[9px] font-black text-destructive-foreground">
+          !
+        </span>
+        Prioridad alta
+      </span>
+      <span className={item}>
+        <AlertTriangle size={12} className="text-destructive" /> Vencida sin terminar
+      </span>
+      <span className={item}>
+        <CheckCircle2 size={12} className="text-primary" /> Terminada por todos
+      </span>
+      <span className={item}>
+        <Users size={12} className="text-destructive" /> Sin estudiantes asignados
+      </span>
+      <span className={item}>
+        <Repeat size={12} /> Se repite
+      </span>
+      <span className={item}>
+        <Lightbulb size={12} /> Sugerencia
+      </span>
+      <span className={item}>
+        <Bug size={12} className="text-destructive" /> Reinspección de Sanidad
+      </span>
+      <span>El color es el tipo de actividad. Arrastra una actividad para cambiarle la fecha.</span>
+    </div>
+  );
+}
+
 /** Bloque de una actividad dentro de la cuadrícula. */
 function Evento({
   p,
@@ -94,7 +166,7 @@ function Evento({
         e.stopPropagation();
         onAbrir();
       }}
-      title={`${p.titulo} · ${p.lote} · prioridad ${p.prioridad.toLowerCase()}${sinAsignar ? " · sin asignar" : ""}`}
+      title={`${p.titulo} · ${p.lote} · prioridad ${p.prioridad.toLowerCase()}${sinAsignar ? " · sin asignar" : ""}${textoSituacion(p)}`}
       className="group/ev flex w-full min-w-0 items-center gap-1 overflow-hidden rounded-md border-l-[3px] px-1.5 py-0.5 text-left text-[11px] leading-tight font-semibold text-foreground transition-[filter] hover:brightness-95 dark:hover:brightness-125"
       style={{ borderLeftColor: color, backgroundColor: `color-mix(in oklab, ${color} 16%, var(--card))` }}
     >
@@ -102,7 +174,8 @@ function Evento({
         <span className="shrink-0 tabular-nums opacity-70">{p.hora_inicio}</span>
       )}
       <MarcaPrioridad prioridad={p.prioridad} />
-      <span className="truncate">{p.titulo}</span>
+      <MarcaSituacion p={p} />
+      <span className={cn("truncate", situacionActividad(p) === "TERMINADA" && "opacity-60")}>{p.titulo}</span>
       {sinAsignar && (
         <Users size={11} className="ml-auto shrink-0 text-destructive" aria-label="sin asignar" />
       )}
@@ -515,6 +588,7 @@ export function Calendario() {
                           draggable
                           onDragStart={alArrastrar(p)}
                           onClick={() => setDetalleId(p.id)}
+                          title={`${p.titulo} · ${p.lote}${textoSituacion(p)}`}
                           className="absolute overflow-hidden rounded-md border-l-[3px] px-1.5 py-1 text-left text-[11px] leading-tight text-foreground shadow-sm transition-[filter] hover:brightness-95 dark:hover:brightness-125"
                           style={{
                             top: Math.max(0, top),
@@ -527,6 +601,7 @@ export function Calendario() {
                         >
                           <p className="flex items-center gap-1 font-bold">
                             <MarcaPrioridad prioridad={p.prioridad} />
+                            <MarcaSituacion p={p} />
                             <span className="truncate">{p.titulo}</span>
                           </p>
                           <p className="truncate opacity-70">
@@ -609,7 +684,7 @@ export function Calendario() {
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-2">
+      <FiltrosPlegables activos={!!filtroLote || !!filtroTipo || !!filtroPrioridad}>
         <select
           className={cn(claseControl, "h-9 w-auto")}
           value={filtroLote}
@@ -656,8 +731,8 @@ export function Calendario() {
           />
           <Lightbulb size={14} /> Sugerencias {sugerencias.length > 0 && `(${filtrar(sugerencias).length})`}
         </label>
-        {datos.cargando && <span className="text-xs text-muted-foreground">Actualizando…</span>}
-      </div>
+        {datos.cargando && <span className="self-center text-xs text-muted-foreground">Actualizando…</span>}
+      </FiltrosPlegables>
 
       {datos.error ? (
         <ErrorCarga mensaje={datos.error} onReintentar={datos.recargar} />
@@ -666,6 +741,7 @@ export function Calendario() {
       ) : (
         vistaHoras
       )}
+      <Leyenda />
 
       {vista === "dia" &&
         !datos.cargando &&

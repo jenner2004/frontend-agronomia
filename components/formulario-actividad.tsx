@@ -6,7 +6,7 @@ import { agro, Catalogos, Planificacion, Planta, Prioridad } from "@/services/ag
 import { diferenciaDias, edadTexto, etapaCultivo, sumarDias } from "@/lib/fechas";
 import { ElegirPlantas } from "./elegir-plantas";
 import { SelectorEstudiantes } from "./selector-estudiantes";
-import { Campo, Modal, claseBoton, claseBotonSecundario, claseControl, mensajeError } from "./ui";
+import { Campo, Modal, claseBoton, claseBotonSecundario, claseControl, mensajeError, plural } from "./ui";
 import { cn } from "@/lib/utils";
 
 export interface ValoresIniciales {
@@ -196,7 +196,7 @@ export function FormularioActividad({
         const asignados = r.planificacion.asignados.length;
         onGuardado(
           `${r.creadas > 1 ? `${r.creadas} actividades creadas` : "Actividad creada"}${
-            asignados ? ` y asignada a ${asignados} estudiante(s)` : " sin asignar"
+            asignados ? ` y asignada a ${plural(asignados, "estudiante", "estudiantes")}` : " sin asignar"
           }`,
           fecha,
         );
@@ -504,8 +504,9 @@ export function FormularioActividad({
                   <div className="relative">
                     <input
                       type="number"
-                      min={0}
+                      min={0.01}
                       step="0.01"
+                      required={f.insumo_id !== ""}
                       className={cn(claseControl, "pr-12")}
                       value={f.cantidad}
                       onChange={(e) =>

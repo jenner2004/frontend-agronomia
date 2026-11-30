@@ -112,7 +112,7 @@ function Porcentaje({ valor }: { valor: number | null }) {
       <div className="h-1.5 w-16 overflow-hidden rounded-full bg-muted">
         <div className={`h-full rounded-full ${color}`} style={{ width: `${valor}%` }} />
       </div>
-      <span className="w-10 text-right tabular-nums">{valor} %</span>
+      <span className="w-12 text-right whitespace-nowrap tabular-nums">{valor} %</span>
     </div>
   );
 }
@@ -250,7 +250,8 @@ function VistaCumplimiento({ d }: { d: ReporteCumplimiento }) {
       <Seccion titulo="Por lote">
         <TablaConteo filas={d.por_lote} primera="Lote" celda={(f) => f.lote} />
       </Seccion>
-      <div className="grid gap-4 xl:grid-cols-2">
+      {/* Una debajo de otra: con 9 columnas no caben dos tablas lado a lado. */}
+      <div className="grid gap-4">
         <Seccion titulo="Por tipo de actividad">
           <TablaConteo
             filas={d.por_tipo}
