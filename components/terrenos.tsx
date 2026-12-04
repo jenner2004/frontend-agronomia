@@ -11,6 +11,7 @@ import {
   Pencil,
   Plus,
   Ruler,
+  Sprout,
   Trash2,
   TriangleAlert,
 } from "lucide-react";
@@ -190,6 +191,15 @@ function FormularioTerreno({
             agrónomo para tu zona.
           </p>
         </div>
+        {/* La edad es de cada lote (pueden sembrarse en fechas distintas): aquí no se pide. */}
+        <p className="flex gap-2 rounded-xl border border-border bg-muted/30 px-3 py-2.5 text-xs text-muted-foreground">
+          <Sprout size={16} className="mt-px shrink-0 text-primary" />
+          <span>
+            La <b className="text-foreground">edad o fecha de siembra</b> no va en el terreno sino en cada lote, porque
+            pueden sembrarse en fechas distintas. Se indica al pulsar{" "}
+            <b className="text-foreground">«Repartir en lotes»</b> y después se cambia con «Editar» en cada lote.
+          </span>
+        </p>
         <Campo etiqueta="Observación (opcional)">
           <textarea className={cn(claseControl, "h-16 resize-none py-2")} value={f.observacion} onChange={cambiar("observacion")} maxLength={2000} />
         </Campo>
