@@ -145,6 +145,16 @@ export function Campo({
     };
   }, []);
 
+  // Si el valor cambia desde el código (p. ej. el título que se llena solo al elegir tipo y lote),
+  // no hay evento «input»: tras cada render se revisa si el campo ya quedó bien. Sin dependencias a
+  // propósito (el valor vive en el padre); no entra en bucle porque solo pasa de mensaje a null.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (nativo === null) return;
+    const c = ref.current?.querySelector("input, select, textarea");
+    if (c && esControl(c) && c.validity.valid) setNativo(null);
+  });
+
   // Un error propio nuevo lleva la vista a este campo.
   useEffect(() => {
     if (error) ref.current?.scrollIntoView({ block: "center", behavior: "smooth" });

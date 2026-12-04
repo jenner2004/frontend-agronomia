@@ -89,6 +89,8 @@ export interface LoteResumen {
   etapa: Etapa;
   edad_meses: number | null;
   cantidad_arboles: number | null;
+  /** Plantas registradas que no están inactivas (solo en el catálogo). */
+  plantas_vivas?: number;
 }
 
 export interface Lote extends LoteResumen {
@@ -927,7 +929,7 @@ export const agro = {
   asignar: (id: number, estudiantes: number[], curso_id?: number) =>
     api<Planificacion>(`/planificaciones/${id}/asignaciones`, "PUT", { estudiantes, curso_id }),
   cancelar: (id: number, serie: boolean) =>
-    api<{ canceladas: number }>(`/planificaciones/${id}/cancelar?serie=${serie}`, "PATCH"),
+    api<{ canceladas: number; tareas_canceladas: number; terminadas: number }>(`/planificaciones/${id}/cancelar?serie=${serie}`, "PATCH"),
 
   insumos: () => api<Insumo[]>("/insumos"),
   guardarInsumo: (datos: Record<string, unknown>, id?: number) =>

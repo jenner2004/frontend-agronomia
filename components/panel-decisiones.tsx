@@ -176,9 +176,10 @@ export function PanelDecisiones({ permisos }: { permisos: Set<string> }) {
   const periodo = textoPeriodo(datos.filtro.desde, datos.filtro.hasta);
 
   const { indicadores: ind, alertas, agenda, lotes, semana } = datos;
-  const cumplimiento = ind.programadas_mes
-    ? Math.round((ind.finalizadas_mes / ind.programadas_mes) * 100)
-    : null;
+  // Misma cifra y misma regla que el reporte de cumplimiento: terminadas sobre las que ya vencían
+  // (las que vencen hoy o después todavía no cuentan en contra).
+  const res = datos.graficos.resumen;
+  const cumplimiento = res.cumplimiento;
   const maxSemana = Math.max(1, ...semana.map((d) => d.actividades));
   const altas = alertas.filter((a) => a.nivel === "ALTA").length;
 
@@ -203,16 +204,20 @@ export function PanelDecisiones({ permisos }: { permisos: Set<string> }) {
           icono={<ClipboardCheck size={18} />}
         />
         <Indicador
-          titulo="Tareas vencidas"
+          titulo="Vencidas (todas las fechas)"
           valor={ind.tareas_vencidas}
-          detalle={ind.tareas_vencidas ? "Pendientes de días anteriores" : "Nada atrasado"}
+          detalle={
+            ind.tareas_vencidas
+              ? `Sin terminar, de cualquier mes · ${res.vencidas} en ${periodo}`
+              : "Nada atrasado"
+          }
           tono={ind.tareas_vencidas ? "peligro" : "bien"}
           icono={<AlertTriangle size={18} />}
         />
         <Indicador
           titulo={`Cumplimiento · ${periodo}`}
           valor={cumplimiento === null ? "—" : `${cumplimiento}%`}
-          detalle={`${ind.finalizadas_mes} de ${ind.programadas_mes} tareas terminadas · ${ind.a_tiempo_mes} a tiempo`}
+          detalle={`${res.terminadas} terminadas de ${res.terminadas + res.vencidas} que ya vencían · ${res.a_tiempo} a tiempo`}
           tono={
             cumplimiento === null || cumplimiento >= 80 ? "bien" : cumplimiento >= 50 ? "alerta" : "peligro"
           }

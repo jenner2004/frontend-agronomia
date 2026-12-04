@@ -43,6 +43,7 @@ export function SesionShell({ children }: { children: ReactNode }) {
       return;
     }
 
+    let sesionRecibida = false;
     const onMessage = async (event: MessageEvent) => {
       if (event.origin !== LOGIN_ORIGIN || event.source !== window.parent) return;
       switch (event.data?.type) {
@@ -50,6 +51,10 @@ export function SesionShell({ children }: { children: ReactNode }) {
           if (event.data.tema) setTheme(event.data.tema);
           break;
         case "guanabana:sesion":
+          // Llega una vez por cada «listo» repetido: solo se atiende la primera.
+          if (sesionRecibida) return;
+          sesionRecibida = true;
+          clearInterval(repetir);
           establecerToken(event.data.token ?? null);
           try {
             const perfil = await agro.perfil();
@@ -69,8 +74,20 @@ export function SesionShell({ children }: { children: ReactNode }) {
     };
 
     window.addEventListener("message", onMessage);
-    window.parent.postMessage({ type: "guanabana:listo" }, LOGIN_ORIGIN);
-    return () => window.removeEventListener("message", onMessage);
+    // El shell incluye el iframe en su HTML, así que este módulo puede cargar antes de que el
+    // shell escuche: un único «listo» se perdía y salía «No se pudo cargar el módulo» a los 15 s.
+    // Se repite cada segundo (máximo 30) hasta recibir la sesión.
+    const avisar = () => window.parent.postMessage({ type: "guanabana:listo" }, LOGIN_ORIGIN);
+    let intentos = 1;
+    avisar();
+    const repetir = setInterval(() => {
+      if (++intentos > 30) clearInterval(repetir);
+      else avisar();
+    }, 1000);
+    return () => {
+      clearInterval(repetir);
+      window.removeEventListener("message", onMessage);
+    };
   }, [setTheme]);
 
   if (error) {

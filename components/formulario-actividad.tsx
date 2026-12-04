@@ -272,7 +272,7 @@ export function FormularioActividad({
               etiqueta="Lote"
               ayuda={
                 lote
-                  ? `${etapaCultivo(lote.etapa, lote.edad_meses)}${lote.etapa === "PLANTADO" ? ` · ${edadTexto(lote.edad_meses)}` : ""}${lote.cantidad_arboles ? ` · ${lote.cantidad_arboles} árboles` : ""}`
+                  ? `${etapaCultivo(lote.etapa, lote.edad_meses)}${lote.etapa === "PLANTADO" ? ` · ${edadTexto(lote.edad_meses)}` : ""}${lote.plantas_vivas ? ` · ${plural(lote.plantas_vivas, "planta", "plantas")}` : lote.cantidad_arboles ? ` · ${lote.cantidad_arboles} árboles` : ""}`
                   : undefined
               }
             >

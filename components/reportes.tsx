@@ -237,7 +237,7 @@ function VistaCumplimiento({ d }: { d: ReporteCumplimiento }) {
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Tarjeta titulo="Cumplimiento" valor={pct(r.cumplimiento)} detalle={`${r.terminadas} terminadas de ${r.terminadas + r.vencidas} que ya vencían`} />
         <Tarjeta titulo="Puntualidad" valor={pct(r.puntualidad)} detalle={`${r.a_tiempo} a tiempo de ${r.a_tiempo + r.con_atraso} con fecha conocida`} />
-        <Tarjeta titulo="Vencidas sin terminar" valor={r.vencidas} detalle={`${r.en_curso} todavía en curso · ${r.validadas} de ${r.terminadas} terminadas con resultado validado`} />
+        <Tarjeta titulo="Vencidas sin terminar (del periodo)" valor={r.vencidas} detalle={`${r.en_curso} todavía en curso · ${r.validadas} de ${r.terminadas} terminadas con resultado validado`} />
         <Tarjeta
           titulo="Actividades sin asignar"
           valor={r.actividades_sin_asignar ?? "—"}
