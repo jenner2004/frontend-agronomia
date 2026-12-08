@@ -13,7 +13,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { agro, EstadoRegistro, Resultado } from "@/services/agronomia";
-import { fechaCorta } from "@/lib/fechas";
+import { fechaCorta, fechaRelativa } from "@/lib/fechas";
 import { FotosTarea } from "./fotos-evidencia";
 import { cn } from "@/lib/utils";
 import {
@@ -46,6 +46,20 @@ const valorTexto = (v: string | number, campo: string) =>
     : campo.startsWith("fecha")
       ? fechaCorta(v, true)
       : v;
+
+const ZONA = "America/Guayaquil";
+
+/** «Entregado hoy a las 20:19» / «Entregado el 4 dic 2026 a las 20:19»: la última entrega de la tarea. */
+function textoEntrega(registros: Resultado[]) {
+  const ultima = registros.map((x) => x.fecha_registro).filter(Boolean).sort().at(-1);
+  if (!ultima) return null;
+  const d = new Date(ultima);
+  const dia = d.toLocaleDateString("en-CA", { timeZone: ZONA });
+  const hora = d.toLocaleTimeString("es-EC", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: ZONA });
+  const rel = fechaRelativa(dia);
+  const cuando = rel === "Hoy" || rel === "Ayer" ? rel.toLowerCase() : `el ${fechaCorta(dia, true)}`;
+  return `${registros.length > 1 ? "Última entrega" : "Entregado"} ${cuando} a las ${hora}`;
+}
 
 /** «Terminada el 28 nov 2026 · límite 28 nov 2026» (una vez por tarea). */
 const textoTerminada = (r: Resultado) =>
@@ -124,6 +138,7 @@ export function TarjetaResultado({
               </p>
             </>
           )}
+          {textoEntrega([r]) && <p className="text-xs font-semibold text-foreground/80">{textoEntrega([r])}</p>}
           <p className="text-[11px] text-muted-foreground">{textoTerminada(r)}</p>
         </div>
         <EstadoRegistroBadge estado={r.estado} />
@@ -432,7 +447,7 @@ export function GrupoResultados({
   };
 
   return (
-    <section className="space-y-3 rounded-2xl border border-border bg-card p-4 text-sm lg:col-span-2">
+    <section className="space-y-3 rounded-2xl border border-border bg-card p-4 text-sm">
       <header className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
           <p className="flex items-center gap-2 font-bold text-foreground">
@@ -447,6 +462,7 @@ export function GrupoResultados({
             {registros.length} plantas registradas
             {porRevisar > 0 && ` · ${porRevisar} por revisar`}
           </p>
+          {textoEntrega(registros) && <p className="text-xs font-semibold text-foreground/80">{textoEntrega(registros)}</p>}
           <p className="text-[11px] text-muted-foreground">{textoTerminada(r)}</p>
         </div>
         {porRevisar > 1 && (
@@ -554,6 +570,7 @@ export function Resultados() {
             </option>
           ))}
         </select>
+        <span className="text-xs text-muted-foreground">Lo más reciente primero</span>
       </div>
 
       {visibles.length === 0 ? (
@@ -567,7 +584,7 @@ export function Resultados() {
           }
         />
       ) : (
-        <div className="grid gap-3 lg:grid-cols-2">
+        <div className="grid gap-3">
           {agruparPorTarea(visibles).map((g) => (
             <GrupoResultados
               key={g[0].tarea_id}
