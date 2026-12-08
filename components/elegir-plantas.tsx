@@ -5,6 +5,7 @@ import type { Planta } from "@/services/agronomia";
 import { colorLote } from "@/lib/terrenos";
 import { cn } from "@/lib/utils";
 import { LeyendaMapa, MapaTerreno } from "./mapa-terreno";
+import { plural } from "./ui";
 
 /**
  * Plantas de una actividad: todo el lote (lista vacía) o las que se toquen en
@@ -49,7 +50,11 @@ export function ElegirPlantas({
     <div className="space-y-3">
       <div role="radiogroup" aria-label="Plantas de la actividad" className="flex flex-wrap gap-2">
         {[
-          { valor: false, texto: `Todo el lote (${vivas.length} plantas)` },
+          {
+            valor: false,
+            texto: `Todo el lote (${plural(vivas.length, "planta", "plantas")}`
+              + (plantas.length > vivas.length ? `; ${plural(plantas.length - vivas.length, "inactiva no cuenta", "inactivas no cuentan")})` : ")"),
+          },
           {
             valor: true,
             texto: elegidas.length ? `Plantas elegidas (${elegidas.length})` : "Elegir plantas",

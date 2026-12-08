@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Check, Search, X } from "lucide-react";
 import { agro, CursoResumen, Estudiante } from "@/services/agronomia";
-import { claseControl } from "./ui";
+import { claseControl, plural } from "./ui";
 import { cn } from "@/lib/utils";
 
 /**
@@ -176,7 +176,7 @@ export function SelectorEstudiantes({
 
       {seleccion.length > 0 && (
         <div>
-          <p className="mb-1.5 text-xs font-bold text-muted-foreground">{seleccion.length} seleccionado(s)</p>
+          <p className="mb-1.5 text-xs font-bold text-muted-foreground">{plural(seleccion.length, "seleccionado", "seleccionados")}</p>
           <div className="flex flex-wrap gap-1.5">
             {seleccion.map((id) => (
               <span

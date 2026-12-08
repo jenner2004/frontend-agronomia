@@ -1,11 +1,38 @@
 import { apiBlob, apiFetch } from "./api";
 
 /** API del módulo de gestión agronómica (backend-agronomia). */
-const api = <T>(ruta: string, metodo = "GET", cuerpo?: unknown) =>
-  apiFetch<T>(`/agronomia${ruta}`, {
+/**
+ * Nombres de tipos de actividad que se crearon sin tilde. En la base no se
+ * cambian (el script SQL y las apps los ubican por ese nombre); solo se
+ * muestran bien escritos.
+ */
+const TIPOS_CON_TILDE: Record<string, string> = {
+  "Inspeccion Fitosanitaria": "Inspección Fitosanitaria",
+  Fertilizacion: "Fertilización",
+  Floracion: "Floración",
+  Fructificacion: "Fructificación",
+  Polinizacion: "Polinización",
+  "Preparacion del Suelo": "Preparación del Suelo",
+};
+/** Nombre de un tipo como se muestra (con tilde si se creó sin ella). */
+export const nombreVisible = (nombre: string) => TIPOS_CON_TILDE[nombre] ?? nombre;
+const CLAVES_TIPO = new Set(["tipo", "nombre", "nombre_tarea", "tipo_tarea"]);
+
+function conTildes(v: unknown, clave = ""): unknown {
+  if (typeof v === "string") return CLAVES_TIPO.has(clave) ? (TIPOS_CON_TILDE[v] ?? v) : v;
+  if (Array.isArray(v)) return v.map((x) => conTildes(x, clave));
+  if (v && typeof v === "object") return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, conTildes(x, k)]));
+  return v;
+}
+
+const api = async <T>(ruta: string, metodo = "GET", cuerpo?: unknown) => {
+  const datos = await apiFetch<T>(`/agronomia${ruta}`, {
     method: metodo,
     body: cuerpo === undefined ? undefined : JSON.stringify(cuerpo),
   });
+  // La configuración de tipos recibe el nombre real: al guardar se envía tal cual.
+  return ruta.startsWith("/configuracion/") ? datos : (conTildes(datos) as T);
+};
 
 // ------------------------------------------------------------------ tipos
 
@@ -62,6 +89,8 @@ export interface LoteResumen {
   etapa: Etapa;
   edad_meses: number | null;
   cantidad_arboles: number | null;
+  /** Plantas registradas que no están inactivas (solo en el catálogo). */
+  plantas_vivas?: number;
 }
 
 export interface Lote extends LoteResumen {
@@ -289,8 +318,8 @@ export interface Alerta {
   tipo_tarea_id?: number | null;
 }
 
-/** Variables de los sensores de Monitoreo ambiental que usa el ERP. */
-export type VariableAmbiental = "TEMPERATURA" | "HUMEDAD";
+/** Variables de los sensores de Monitoreo ambiental (lote y alertas: solo temperatura y humedad). */
+export type VariableAmbiental = "TEMPERATURA" | "HUMEDAD" | "PH" | "LUMINOSIDAD";
 export type EstadoLectura = "NORMAL" | "BAJO" | "ALTO" | "SIN_RANGO" | "SIN_DATOS";
 
 /** Sensor de un lote con su última lectura (tablas de Monitoreo ambiental; el ERP solo las lee). */
@@ -320,6 +349,29 @@ export interface CondicionesLote {
   dias: number;
   dias_reciente: number;
   sensores: SensorLote[];
+}
+
+/** Una lectura de un sensor (pantalla de sensores). */
+export interface LecturaSensor {
+  id: number;
+  sensor_id: number;
+  tipo: VariableAmbiental;
+  unidad: string | null;
+  valor: number;
+  /** ISO con hora de Ecuador (-05:00). */
+  fecha: string;
+  umbral_min: number | null;
+  umbral_max: number | null;
+  dispositivo: string;
+  lote: string;
+  estado: EstadoLectura;
+}
+
+export interface DatosSensores extends CondicionesLote {
+  /** Dispositivos apagados (no se muestran). */
+  dispositivos_inactivos: number;
+  /** Las 200 lecturas más recientes del periodo. */
+  lecturas: LecturaSensor[];
 }
 
 export interface SemanaAmbiente {
@@ -371,6 +423,24 @@ export interface Panel {
     proximas: number;
   }[];
   semana: { fecha: string; actividades: number }[];
+  /** Filtros con que se calculó (el periodo por omisión es el mes en curso). */
+  filtro: { desde: string; hasta: string; lote_id: number | null; tipo_tarea_id: number | null };
+  /** Datos de los gráficos (las mismas cifras que el reporte de cumplimiento). */
+  graficos: {
+    resumen: Conteo & { actividades_sin_asignar: number | null };
+    por_tipo: (Conteo & { tipo: string; color: string | null })[];
+    por_lote: (Conteo & { lote_id: number; lote: string })[];
+    /** Por semana: tareas que vencían esa semana, terminadas y a tiempo. */
+    tendencia: { semana: string; programadas: number; terminadas: number; a_tiempo: number }[];
+    registros: { por_revisar: number; validados: number; anulados: number };
+  };
+}
+
+export interface FiltroPanel {
+  desde?: string;
+  hasta?: string;
+  lote_id?: number;
+  tipo_tarea_id?: number;
 }
 
 export interface MiTarea {
@@ -450,6 +520,12 @@ export interface EvidenciaTarea {
   fotos_minimas: number;
   fotos_visibles: number;
   fotos_faltantes: number;
+  /** v14: la actividad marcó plantas; cada foto va con su planta y el máximo es por planta. */
+  fotos_por_planta?: boolean;
+  /** Máximo por tarea (5), o null si es por planta. */
+  fotos_maximas?: number | null;
+  /** Máximo por planta (2) si fotos_por_planta. */
+  fotos_maximas_planta?: number | null;
   fotos: Foto[];
 }
 
@@ -501,11 +577,127 @@ export interface Conteo {
   puntualidad: number | null;
 }
 
+/** Seguimiento de tareas: cada actividad con cómo va cada estudiante. */
+export interface SeguimientoEstudiante {
+  tarea_id: number;
+  estudiante_id: number;
+  nombre: string;
+  estado: EstadoTarea;
+  situacion: Situacion;
+  finalizada: string | null;
+  por_revisar: number;
+  validados: number;
+  anulados: number;
+  plantas_registradas: number;
+  ultimo_registro: string | null;
+  fotos_minimas: number;
+  fotos_visibles: number;
+}
+
+export interface ResumenSeguimiento {
+  tareas: number;
+  pendientes: number;
+  en_proceso: number;
+  terminadas: number;
+  vencidas: number;
+  por_revisar: number;
+}
+
+export interface SeguimientoActividad {
+  planificacion_id: number | null;
+  actividad: string;
+  tipo: string;
+  color: string | null;
+  app_registro: "PRODUCCION" | "SANIDAD";
+  lote_id: number;
+  lote: string;
+  fecha_inicio: string;
+  fecha: string;
+  hora_inicio: string | null;
+  prioridad: Prioridad;
+  curso: string | null;
+  creado_por: string | null;
+  plantas_objetivo: number | null;
+  abierta: boolean;
+  resumen: ResumenSeguimiento;
+  estudiantes: SeguimientoEstudiante[];
+}
+
+export interface Seguimiento {
+  limitado: boolean;
+  resumen: ResumenSeguimiento & { actividades: number };
+  actividades: SeguimientoActividad[];
+}
+
 export interface FiltroReporte {
   desde: string;
   hasta: string;
   lote_id?: number;
   curso_id?: number;
+  tipo_tarea_id?: number;
+  /** Solo el historial: texto en título, lote, tipo, estudiante, planta u observación. */
+  busqueda?: string;
+}
+
+/** Una fila del historial de actividades (una tarea de un estudiante). */
+export interface FilaHistorial {
+  tarea_id: number;
+  planificacion_id: number | null;
+  actividad: string;
+  tipo: string;
+  color: string | null;
+  app_registro: "PRODUCCION" | "SANIDAD";
+  lote_id: number;
+  lote: string;
+  fecha_inicio: string;
+  fecha: string;
+  finalizada: string | null;
+  estado: string;
+  situacion: Situacion;
+  prioridad: Prioridad;
+  estudiante_id: number;
+  responsable: string;
+  observacion: string | null;
+  registros: {
+    id: number;
+    planta: string | null;
+    estado: "REGISTRADO" | "VALIDADO" | "ANULADO";
+    fecha: string | null;
+    descripcion: string | null;
+    motivo_anulacion: string | null;
+  }[];
+}
+
+export interface ReporteHistorial {
+  /** true si hay más de 500 filas (solo se devuelven las 500 más recientes). */
+  limitado: boolean;
+  filas: FilaHistorial[];
+}
+
+/** Tipo de actividad tal como se configura (activos e inactivos). */
+export interface TipoConfig {
+  id: number;
+  nombre: string;
+  descripcion: string | null;
+  color: string | null;
+  consume_insumos: boolean;
+  app_registro: "PRODUCCION" | "SANIDAD";
+  fotos_minimas: number;
+  estado: "ACTIVO" | "INACTIVO";
+  campos: { campo: string; etiqueta: string; unidad: string | null; obligatorio: boolean }[];
+  actividades: number;
+  tareas: number;
+  recomendaciones: number;
+}
+
+export interface ResultadoBusqueda {
+  terrenos: { id: number; codigo: string; nombre: string; estado: string }[];
+  lotes: { id: number; codigo_lote: string; nombre_lote: string; etapa: Etapa; estado: string }[];
+  plantas: { id: number; codigo_planta: string; estado_planta: string; lote_id: number; lote: string }[];
+  actividades: { id: number; titulo: string; fecha: string; estado: string; tipo: string; color: string | null; lote: string }[];
+  insumos: { id: number; nombre: string; categoria: string; unidad: string; stock_actual: number; estado: string }[];
+  cursos: { id: number; nombre: string; periodo: string; paralelo: string | null }[];
+  estudiantes: { id: number; nombre: string; correo: string }[];
 }
 
 export interface ReporteCumplimiento {
@@ -548,6 +740,8 @@ export interface EventoAfectacion {
   observacion: string | null;
   estado: string;
   registrado_por: string | null;
+  /** Fotos de evidencia del evento (v13; vacío si no hay). */
+  fotos?: Foto[];
 }
 
 /** Afectación que registró Sanidad (bitácora fito_afectaciones de Abad; el ERP solo la lee). */
@@ -576,6 +770,8 @@ export interface Afectacion {
   activa: boolean;
   registrado_por: string | null;
   eventos: EventoAfectacion[];
+  /** Fotos de la detección (v13; vacío si no hay). */
+  fotos?: Foto[];
 }
 
 export interface DiaReinspeccion {
@@ -660,14 +856,27 @@ const consulta = (f: FiltroReporte) => {
   const params = new URLSearchParams({ desde: f.desde, hasta: f.hasta });
   if (f.lote_id) params.set("lote_id", String(f.lote_id));
   if (f.curso_id) params.set("curso_id", String(f.curso_id));
+  if (f.tipo_tarea_id) params.set("tipo_tarea_id", String(f.tipo_tarea_id));
+  if (f.busqueda) params.set("busqueda", f.busqueda);
   return params.toString();
+};
+
+const consultaPanel = (f: FiltroPanel) => {
+  const params = new URLSearchParams();
+  for (const [k, v] of Object.entries(f)) if (v !== undefined && v !== "") params.set(k, String(v));
+  const q = params.toString();
+  return q ? `?${q}` : "";
 };
 
 // ---------------------------------------------------------------- llamadas
 
 export const agro = {
   perfil: () => apiFetch<PerfilSesion>("/auth/me"),
-  panel: () => api<Panel>("/panel"),
+  panel: (f: FiltroPanel = {}) => api<Panel>(`/panel${consultaPanel(f)}`),
+  buscar: (q: string) => api<ResultadoBusqueda>(`/buscar?${new URLSearchParams({ q })}`),
+  tiposConfig: () => api<TipoConfig[]>("/configuracion/tipos-tarea"),
+  guardarTipo: (datos: Record<string, unknown>, id?: number) =>
+    api<{ id: number }>(id ? `/configuracion/tipos-tarea/${id}` : "/configuracion/tipos-tarea", id ? "PUT" : "POST", datos),
   catalogos: () => api<Catalogos>("/catalogos"),
   estudiantes: (filtro: { busqueda?: string; carrera_id?: number; curso_id?: number }) => {
     const params = new URLSearchParams();
@@ -681,6 +890,8 @@ export const agro = {
 
   lotes: () => api<Lote[]>("/lotes"),
   lote: (id: number) => api<DetalleLote>(`/lotes/${id}`),
+  sensores: (dias: number, loteId?: number) =>
+    api<DatosSensores>(`/sensores?dias=${dias}${loteId ? `&lote_id=${loteId}` : ""}`),
   condicionesLote: (id: number, dias = 7) => api<CondicionesLote>(`/lotes/${id}/condiciones?dias=${dias}`),
   plantas: (id: number) => api<Planta[]>(`/lotes/${id}/plantas`),
   guardarLote: (datos: Record<string, unknown>, id?: number) =>
@@ -690,6 +901,7 @@ export const agro = {
 
   terrenos: (retirados = false) => api<Terreno[]>(`/terrenos?retirados=${retirados}`),
   terreno: (id: number) => api<DetalleTerreno>(`/terrenos/${id}`),
+  siguienteCodigoTerreno: () => api<{ codigo: string }>("/terrenos/siguiente-codigo"),
   guardarTerreno: (datos: Record<string, unknown>, id?: number) =>
     api<DetalleTerreno>(id ? `/terrenos/${id}` : "/terrenos", id ? "PUT" : "POST", datos),
   repartirTerreno: (id: number, datos: Record<string, unknown>) =>
@@ -717,7 +929,7 @@ export const agro = {
   asignar: (id: number, estudiantes: number[], curso_id?: number) =>
     api<Planificacion>(`/planificaciones/${id}/asignaciones`, "PUT", { estudiantes, curso_id }),
   cancelar: (id: number, serie: boolean) =>
-    api<{ canceladas: number }>(`/planificaciones/${id}/cancelar?serie=${serie}`, "PATCH"),
+    api<{ canceladas: number; tareas_canceladas: number; terminadas: number }>(`/planificaciones/${id}/cancelar?serie=${serie}`, "PATCH"),
 
   insumos: () => api<Insumo[]>("/insumos"),
   guardarInsumo: (datos: Record<string, unknown>, id?: number) =>
@@ -740,6 +952,14 @@ export const agro = {
     lote: (f: FiltroReporte) => api<ReporteLote>(`/reportes/lote?${consulta(f)}`),
     estudiantes: (f: FiltroReporte) => api<ReporteEstudiantes>(`/reportes/estudiantes?${consulta(f)}`),
     recomendaciones: (f: FiltroReporte) => api<ReporteRecomendaciones>(`/reportes/recomendaciones?${consulta(f)}`),
+    historial: (f: FiltroReporte) => api<ReporteHistorial>(`/reportes/historial?${consulta(f)}`),
+  },
+
+  seguimiento: (f: FiltroReporte & { estado?: "ABIERTAS" | "TODAS"; mias?: boolean }) => {
+    const params = new URLSearchParams(consulta(f));
+    if (f.estado) params.set("estado", f.estado);
+    if (f.mias) params.set("mias", "true");
+    return api<Seguimiento>(`/seguimiento?${params}`);
   },
 
   resultados: (filtro: { estado?: EstadoRegistro; planificacion_id?: number; lote_id?: number } = {}) => {

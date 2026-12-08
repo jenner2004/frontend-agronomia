@@ -19,6 +19,7 @@ import {
 import { agro, Catalogos, Planificacion, Resultado, Sugerencia } from "@/services/agronomia";
 import { edadTexto, fechaCorta, fechaLarga, hoy } from "@/lib/fechas";
 import { ListaAfectaciones } from "./afectaciones";
+import { MapaDeActividad } from "./mapa-actividad";
 import { agruparPorTarea, GrupoResultados } from "./resultados";
 import { SelectorEstudiantes } from "./selector-estudiantes";
 import {
@@ -31,6 +32,7 @@ import {
   claseControl,
   mensajeError,
   useCarga,
+  plural,
 } from "./ui";
 import { cn } from "@/lib/utils";
 
@@ -114,7 +116,7 @@ export function DetalleActividad({
     setOcupado(true);
     try {
       const r = await agro.asignar(a.id, seleccion, cursoId ?? undefined);
-      onCambio(`Asignada a ${r.asignados.length} estudiante(s)`);
+      onCambio(`Asignada a ${plural(r.asignados.length, "estudiante", "estudiantes")}`);
     } catch (e) {
       onCambio(mensajeError(e), "error");
     } finally {
@@ -126,7 +128,12 @@ export function DetalleActividad({
     setOcupado(true);
     try {
       const r = await agro.cancelar(a.id, serie);
-      onCambio(r.canceladas > 1 ? `${r.canceladas} actividades canceladas` : "Actividad cancelada");
+      onCambio(
+        r.tareas_canceladas
+          ? `${r.tareas_canceladas === 1 ? "Se canceló 1 tarea sin terminar" : `Se cancelaron ${r.tareas_canceladas} tareas sin terminar`}; la actividad sigue con ${plural(r.terminadas, "terminada", "terminadas")}`
+            + (r.canceladas ? ` y se cancelaron ${plural(r.canceladas, "actividad siguiente", "actividades siguientes")}` : "")
+          : r.canceladas > 1 ? `${r.canceladas} actividades canceladas` : "Actividad cancelada",
+      );
     } catch (e) {
       onCambio(mensajeError(e), "error");
     } finally {
@@ -166,18 +173,21 @@ export function DetalleActividad({
           className={`${claseBoton} bg-destructive text-destructive-foreground`}
         >
           {ocupado && <Loader2 size={16} className="animate-spin" />}{" "}
-          {a.serie_id ? "Solo esta" : "Cancelar actividad"}
+          {terminadas > 0 ? "Cancelar las que faltan" : a.serie_id ? "Solo esta" : "Cancelar actividad"}
         </button>
       </>
     ) : (
       <>
-        <button
-          type="button"
-          onClick={() => setModo("cancelar")}
-          className={`${claseBotonSecundario} text-destructive`}
-        >
-          <XCircle size={16} /> Cancelar
-        </button>
+        {/* Terminada por todos = ya se hizo: no se cancela. */}
+        {(terminadas === 0 || pendientes > 0) && (
+          <button
+            type="button"
+            onClick={() => setModo("cancelar")}
+            className={`${claseBotonSecundario} text-destructive`}
+          >
+            <XCircle size={16} /> {terminadas > 0 ? "Cancelar lo que falta" : "Cancelar"}
+          </button>
+        )}
         <button type="button" onClick={() => onEditar(a)} className={claseBotonSecundario}>
           <Pencil size={16} /> Editar
         </button>
@@ -200,10 +210,13 @@ export function DetalleActividad({
         />
       ) : modo === "cancelar" ? (
         <div className="space-y-2 text-sm">
-          <p className="font-bold text-foreground">¿Cancelar esta actividad?</p>
+          <p className="font-bold text-foreground">
+            {terminadas > 0 ? "¿Cancelar las tareas que faltan?" : "¿Cancelar esta actividad?"}
+          </p>
           <p className="text-muted-foreground">
-            Se cancelarán también las tareas de los estudiantes que aún no la terminan. El historial se
-            conserva.
+            {terminadas > 0
+              ? `${plural(terminadas, "estudiante ya la terminó", "estudiantes ya la terminaron")}, así que la actividad se conserva y sigue en los reportes. ${pendientes === 1 ? "Se cancelará la tarea de quien no la terminó." : `Se cancelarán las ${pendientes} tareas de quienes no la terminaron.`}`
+              : "Se cancelarán también las tareas de los estudiantes asignados. El historial se conserva."}
             {a.serie_id && " Esta actividad se repite: puedes cancelar solo esta o también las siguientes."}
           </p>
         </div>
@@ -274,6 +287,8 @@ export function DetalleActividad({
           {a.observacion && (
             <p className="rounded-lg bg-muted/60 px-3 py-2 text-foreground">{a.observacion}</p>
           )}
+
+          {a.plantas.length > 0 && <MapaDeActividad actividad={a} />}
 
           <div>
             <h3 className="mb-2 flex items-center gap-2 text-xs font-black text-muted-foreground uppercase">

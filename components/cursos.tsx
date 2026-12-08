@@ -16,6 +16,7 @@ import {
   mensajeError,
   useAvisos,
   useCarga,
+  plural,
 } from "./ui";
 
 /** Periodo académico actual (AAAA-1 de abril a septiembre, AAAA-2 el resto). */
@@ -188,7 +189,7 @@ function Inscritos({
     setError(null);
     try {
       const r = await agro.inscribir(curso.id, seleccion);
-      onGuardado(`${r.length} estudiante(s) inscritos en ${curso.nombre}`);
+      onGuardado(`${plural(r.length, "estudiante inscrito", "estudiantes inscritos")} en ${curso.nombre}`);
     } catch (e) {
       setError(mensajeError(e));
     } finally {
@@ -310,7 +311,7 @@ export function Cursos() {
                 onClick={() => setInscritos(c)}
                 className={`${claseBotonSecundario} mt-auto`}
               >
-                <Users size={16} /> {c.estudiantes} estudiante(s)
+                <Users size={16} /> {plural(c.estudiantes, "estudiante", "estudiantes")}
               </button>
             </div>
           ))}

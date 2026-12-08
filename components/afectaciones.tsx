@@ -1,7 +1,8 @@
 "use client";
 
 import { Bug, ShieldAlert } from "lucide-react";
-import type { Afectacion, Afectaciones, EventoAfectacion } from "@/services/agronomia";
+import type { Afectacion, Afectaciones, EventoAfectacion, Foto } from "@/services/agronomia";
+import { FotosTarea } from "./fotos-evidencia";
 import { fechaCorta } from "@/lib/fechas";
 import { cn } from "@/lib/utils";
 
@@ -39,6 +40,23 @@ function textoEvento(e: EventoAfectacion) {
     return `Tratamiento${e.insumo ? `: ${e.insumo}${dosis}` : ""}`;
   }
   return `Seguimiento: ${RESULTADO[e.resultado ?? ""] ?? e.resultado}${e.severidad ? ` (${e.severidad.toLowerCase()})` : ""}`;
+}
+
+/** Miniaturas de las fotos de un evento de Sanidad (se piden con la sesión; clic = foto grande). */
+function FotosEvento({ fotos }: { fotos: Foto[] | undefined }) {
+  if (!fotos?.length) return null;
+  return (
+    <div className="w-full pt-1">
+      <FotosTarea
+        evidencia={{
+          fotos_minimas: 0,
+          fotos_visibles: fotos.filter((f) => f.cuenta).length,
+          fotos_faltantes: 0,
+          fotos,
+        }}
+      />
+    </div>
+  );
 }
 
 /**
@@ -96,6 +114,7 @@ export function ListaAfectaciones({
             </span>
           </span>
           {a.observacion && <p className="w-full text-xs text-muted-foreground">{a.observacion}</p>}
+          <FotosEvento fotos={a.fotos} />
           {a.eventos.length > 0 && (
             <ol className="w-full space-y-0.5 border-l-2 border-border pl-3 text-xs text-muted-foreground">
               {a.eventos.map((e) => (
@@ -103,6 +122,7 @@ export function ListaAfectaciones({
                   <span className="font-semibold text-foreground">{fechaCorta(e.fecha, true)}</span> · {textoEvento(e)}
                   {e.registrado_por && ` · ${e.registrado_por}`}
                   {e.observacion && ` · ${e.observacion}`}
+                  {e.estado !== "ANULADO" && <FotosEvento fotos={e.fotos} />}
                 </li>
               ))}
             </ol>

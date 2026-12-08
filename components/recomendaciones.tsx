@@ -17,6 +17,7 @@ import {
   mensajeError,
   useAvisos,
   useCarga,
+  plural,
 } from "./ui";
 import { cn } from "@/lib/utils";
 
@@ -269,7 +270,7 @@ export function Recomendaciones() {
         <p className="flex items-start gap-2 rounded-xl border border-warning/30 bg-warning/10 px-4 py-3 text-sm text-foreground">
           <Info size={16} className="mt-0.5 shrink-0 text-warning-foreground dark:text-warning" />
           <span>
-            <span className="font-bold">{sinValidar} recomendación(es) sin validar.</span> Son ejemplos
+            <span className="font-bold">{plural(sinValidar, "recomendación", "recomendaciones")} sin validar.</span> Son ejemplos
             iniciales: un ingeniero agrónomo o el tutor debe revisar las edades, los meses y las frecuencias y
             registrar la fuente.
           </span>
@@ -316,7 +317,7 @@ export function Recomendaciones() {
                     <span
                       className={`rounded-md px-2 py-0.5 text-[11px] font-bold ${ESTILO_PRIORIDAD[r.prioridad]}`}
                     >
-                      {r.prioridad.toLowerCase()}
+                      {r.prioridad.charAt(0) + r.prioridad.slice(1).toLowerCase()}
                     </span>
                   </td>
                   <td className="px-4 py-3 text-right">
@@ -375,7 +376,6 @@ export function DiasReinspeccion() {
   if (error) return <ErrorCarga mensaje={error} onReintentar={recargar} />;
   if (cargando && !datos) return <Cargando />;
   const valor = (sev: string) => cambios[sev] ?? String(datos?.find((d) => d.severidad === sev)?.dias ?? "");
-  const validos = SEVERIDADES.every((s) => /^\d+$/.test(valor(s.valor)) && +valor(s.valor) >= 1 && +valor(s.valor) <= 90);
 
   const guardar = async (e: FormEvent) => {
     e.preventDefault();
@@ -404,18 +404,19 @@ export function DiasReinspeccion() {
       </div>
       <div className="flex flex-wrap items-end gap-3">
         {SEVERIDADES.map((s) => (
-          <Campo key={s.valor} etiqueta={s.texto}>
+          <Campo key={s.valor} etiqueta={`${s.texto} (días)`}>
             <input
               type="number"
               min={1}
               max={90}
+              required
               className={cn(claseControl, "w-24")}
               value={valor(s.valor)}
               onChange={(e) => setCambios({ ...cambios, [s.valor]: e.target.value })}
             />
           </Campo>
         ))}
-        <button type="submit" className={claseBoton} disabled={guardando || !validos || !Object.keys(cambios).length}>
+        <button type="submit" className={claseBoton} disabled={guardando || !Object.keys(cambios).length}>
           {guardando && <Loader2 size={16} className="animate-spin" />} Guardar
         </button>
       </div>
